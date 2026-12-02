@@ -1,100 +1,34 @@
 import Link from "next/link";
-import { createServerSupabaseClient } from "@/lib/supabase";
 import HeroKenBurns, { type HeroSlide } from "@/components/public/HeroKenBurns";
 
-const MAX_SLIDES = 5;
-const MIN_SLIDES = 3;
-
-// Artwork shown until enough real photos are marked "featured" in the gallery.
-const DEFAULT_SLIDES: HeroSlide[] = [
+// Open-ocean scenes for the hero. To use real photographs instead, put the
+// files in /public/images/hero and list them here (drop `unoptimized`).
+const HERO_SLIDES: HeroSlide[] = [
   {
-    src: "/images/hero/coast-dawn.svg",
-    alt: "Dawn over the ocean",
+    src: "/images/hero/open-ocean-midday.svg",
+    alt: "Open ocean under a clear midday sky",
     unoptimized: true,
   },
   {
-    src: "/images/hero/underwater-light.svg",
-    alt: "Sunlight through ocean water",
+    src: "/images/hero/open-ocean-dusk.svg",
+    alt: "Open ocean at dusk",
     unoptimized: true,
   },
   {
-    src: "/images/hero/deep-current.svg",
-    alt: "Deep ocean currents",
+    src: "/images/hero/open-ocean-overcast.svg",
+    alt: "Long swell under an overcast sky",
     unoptimized: true,
   },
 ];
 
-type FeaturedItem = {
-  title: string;
-  image_url: string;
-  image_urls: string[] | null;
-};
-
-async function getHeroSlides(): Promise<HeroSlide[]> {
-  const featured: HeroSlide[] = [];
-
-  try {
-    const supabase = await createServerSupabaseClient();
-
-    const { data } = await supabase
-      .from("gallery_items")
-      .select("title, image_url, image_urls")
-      .eq("is_published", true)
-      .eq("is_featured", true)
-      .order("created_at", { ascending: false })
-      .limit(MAX_SLIDES);
-
-    for (const item of (data ?? []) as FeaturedItem[]) {
-      const photos = item.image_urls?.length
-        ? item.image_urls
-        : item.image_url
-        ? [item.image_url]
-        : [];
-
-      for (const src of photos) {
-        if (featured.length < MAX_SLIDES) {
-          featured.push({ src, alt: item.title });
-        }
-      }
-    }
-  } catch (err) {
-    console.error("Hero slides failed to load:", err);
-  }
-
-  // Fill up to three slides with the bundled artwork. Once three or more
-  // photos are featured, the artwork drops out completely.
-  const slides = [...featured];
-
-  for (const fallback of DEFAULT_SLIDES) {
-    if (slides.length >= MIN_SLIDES) break;
-    slides.push(fallback);
-  }
-
-  return slides;
-}
-
-export default async function HeroSection() {
-  const slides = await getHeroSlides();
-
+export default function HeroSection() {
   return (
     <section className="relative min-h-screen flex items-center overflow-hidden bg-hero-gradient">
-      <HeroKenBurns slides={slides} />
+      <HeroKenBurns slides={HERO_SLIDES} />
 
       <div className="hero-glow" aria-hidden="true" />
 
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute top-1/3 left-1/4 w-[600px] h-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-teal-500/8 blur-[120px]" />
-        <div className="absolute top-1/2 right-1/4 w-[500px] h-[500px] -translate-y-1/2 rounded-full bg-ocean-400/10 blur-[100px]" />
-
-        <div
-          className="absolute inset-0 opacity-[0.04]"
-          style={{
-            backgroundImage:
-              "linear-gradient(rgba(45,212,191,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(45,212,191,0.6) 1px, transparent 1px)",
-            backgroundSize: "80px 80px",
-          }}
-        />
-
         <div className="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-ocean-950 to-transparent" />
       </div>
 

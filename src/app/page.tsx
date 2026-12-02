@@ -35,7 +35,7 @@ export default function HomePage() {
       <main className="relative overflow-hidden">
         <HeroSection />
 
-        <div className="space-y-4">
+        <div>
           <Suspense fallback={<SectionLoader />}>
             <GalleryUpdates />
           </Suspense>
@@ -47,11 +47,11 @@ export default function HomePage() {
             <EventsSection />
           </Suspense>
 
+          <RoadmapSection />
+
           <Suspense fallback={<SectionLoader />}>
             <OpportunitiesSection />
           </Suspense>
-
-          <RoadmapSection />
 
           <Suspense fallback={<SectionLoader />}>
             <SponsorsSection />

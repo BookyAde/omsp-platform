@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import {
-  Playfair_Display,
-  DM_Sans,
-  JetBrains_Mono,
+  Young_Serif,
+  Schibsted_Grotesk,
+  Spline_Sans_Mono,
 } from "next/font/google";
 
 import "./globals.css";
@@ -21,21 +21,24 @@ import SeasonalDecor from "@/components/layout/SeasonalDecor";
 import { getSeasonalSettings } from "@/lib/seasonal-server";
 import { resolveSeasonalState } from "@/lib/seasonal";
 
-const playfair = Playfair_Display({
+// Display face: a sturdy, warm serif with a slightly nautical feel.
+const youngSerif = Young_Serif({
   subsets: ["latin"],
-  variable: "--font-playfair",
+  variable: "--font-display",
+  display: "swap",
+  weight: "400",
+});
+
+// Body face: a clear newspaper-style grotesk, easy to read at small sizes.
+const schibsted = Schibsted_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-body",
   display: "swap",
 });
 
-const dmSans = DM_Sans({
+const splineMono = Spline_Sans_Mono({
   subsets: ["latin"],
-  variable: "--font-dm-sans",
-  display: "swap",
-});
-
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
+  variable: "--font-mono",
   display: "swap",
   weight: ["400", "500"],
 });
@@ -76,7 +79,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${playfair.variable} ${dmSans.variable} ${jetbrains.variable}`}
+      className={`${youngSerif.variable} ${schibsted.variable} ${splineMono.variable}`}
     >
       <body
         className="bg-ocean-950 text-white font-body antialiased"
