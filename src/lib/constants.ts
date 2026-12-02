@@ -60,6 +60,12 @@ export const ADMIN_NAV = [
   },
 
   {
+    label: "Policies",
+    href: "/admin/policies",
+    icon: "Shield",
+  },
+
+  {
     label: "Team",
     href: "/admin/team",
     icon: "Users",

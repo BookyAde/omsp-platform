@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "./Logo";
+import CookieSettingsButton from "./CookieSettingsButton";
 import { SITE_FULL_NAME } from "@/lib/constants";
 
 const FOOTER_LINKS = {
@@ -90,11 +91,20 @@ export default function Footer() {
             </Link>
 
             <Link
+              href="/cookies"
+              className="text-xs text-slate-500 transition-colors hover:text-slate-300"
+            >
+              Cookie Policy
+            </Link>
+
+            <Link
               href="/terms"
               className="text-xs text-slate-500 transition-colors hover:text-slate-300"
             >
               Terms of Use
             </Link>
+
+            <CookieSettingsButton />
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { ContactInput } from "@/lib/validations";
 
@@ -9,6 +10,7 @@ export default function ContactPage() {
   const [form, setForm]     = useState<ContactInput>({ name: "", email: "", subject: "", message: "" });
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [consent, setConsent]  = useState(false);
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -16,13 +18,20 @@ export default function ContactPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+
+    if (!consent) {
+      setStatus("error");
+      setErrorMsg("Please confirm that you have read the Privacy Policy before sending.");
+      return;
+    }
+
     setStatus("loading");
     setErrorMsg("");
     try {
       const res = await fetch("/api/contacts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, consent: true }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -30,6 +39,7 @@ export default function ContactPage() {
       }
       setStatus("success");
       setForm({ name: "", email: "", subject: "", message: "" });
+      setConsent(false);
     } catch (err) {
       setStatus("error");
       setErrorMsg(err instanceof Error ? err.message : "Something went wrong.");
@@ -109,6 +119,22 @@ export default function ContactPage() {
                     <textarea id="message" name="message" required rows={6} className="form-input resize-none"
                       placeholder="Tell us more..." value={form.message} onChange={handleChange} />
                   </div>
+                  <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                      className="mt-1 h-4 w-4 shrink-0 accent-teal-500"
+                      required
+                    />
+                    <span>
+                      I have read the{" "}
+                      <Link href="/privacy" target="_blank" className="text-teal-300 underline underline-offset-2">
+                        Privacy Policy
+                      </Link>{" "}
+                      and I consent to OMSP using my details to respond to this message.
+                    </span>
+                  </label>
                   {status === "error" && (
                     <p className="text-red-400 text-sm">{errorMsg}</p>
                   )}

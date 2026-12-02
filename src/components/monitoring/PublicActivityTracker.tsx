@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { getCookieConsent, onCookieConsentChange } from "@/lib/consent";
 
 function getOrCreateVisitorId() {
   let visitorId = localStorage.getItem("omsp_visitor_id");
@@ -40,9 +41,24 @@ export default function PublicActivityTracker() {
   const searchParams = useSearchParams();
 
   const previousPathRef = useRef<string | null>(null);
+  const [consented, setConsented] = useState(false);
+
+  useEffect(() => {
+    setConsented(getCookieConsent() === "accepted");
+
+    return onCookieConsentChange((choice) => {
+      setConsented(choice === "accepted");
+    });
+  }, []);
 
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_MONITORING_ENABLED !== "true") {
+      return;
+    }
+
+    // Visitors must opt in before we store a visitor ID or log page views.
+    // The staff-only admin area is operational monitoring and is exempt.
+    if (!pathname.startsWith("/admin") && !consented) {
       return;
     }
 
@@ -120,7 +136,7 @@ export default function PublicActivityTracker() {
     }
 
     trackNavigation();
-  }, [pathname, searchParams]);
+  }, [pathname, searchParams, consented]);
 
   return null;
 }
