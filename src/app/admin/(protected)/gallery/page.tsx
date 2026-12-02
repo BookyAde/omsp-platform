@@ -240,7 +240,7 @@ export default function AdminGalleryPage() {
                 Mark as featured
               </span>
               <span className="mt-1 block text-xs leading-5 text-slate-400">
-                Featured photos play as the slowly moving background of the landing page hero (up to 5), and stay above regular updates in the gallery. Wide, bright landscape photos work best.
+                Featured uploads stay above regular updates on the public site.
               </span>
             </span>
           </label>

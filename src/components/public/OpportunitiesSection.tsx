@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Reveal from "@/components/ui/Reveal";
+import WaveEdge from "@/components/ui/WaveEdge";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { formatDate, isExpired } from "@/lib/utils";
 import type { Form } from "@/types";
@@ -25,17 +27,24 @@ export default async function OpportunitiesSection() {
   const forms = await getFeaturedOpportunities();
 
   return (
-    <section className="bg-ocean-950 py-24 md:py-28">
-      <div className="section-container">
-        <div className="mb-12 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-          <div>
-            <span className="section-eyebrow">Open Applications</span>
+    <section className="relative bg-paper py-24 text-ink md:py-32">
+      <WaveEdge color="#f3efe6" />
 
-            <h2 className="mt-4 font-display text-3xl font-semibold leading-tight tracking-tight text-white md:text-4xl">
+      <div className="section-container">
+        <Reveal
+          variant="rise"
+          className="mb-12 flex flex-col justify-between gap-6 sm:flex-row sm:items-end"
+        >
+          <div>
+            <span className="section-eyebrow !text-ink-soft">
+              Open Applications
+            </span>
+
+            <h2 className="mt-4 font-display text-4xl leading-[1.08] text-ink md:text-6xl">
               Current opportunities
             </h2>
 
-            <p className="mt-4 max-w-xl text-base leading-7 text-slate-300/80">
+            <p className="mt-5 max-w-xl text-lg leading-8 text-ink/80">
               Apply for open programs, memberships, calls, and professional
               opportunities from the OMSP community.
             </p>
@@ -43,83 +52,92 @@ export default async function OpportunitiesSection() {
 
           <Link
             href="/opportunities"
-            className="btn-ghost self-start whitespace-nowrap sm:self-auto"
+            className="self-start border-b-2 border-ink pb-1 text-sm font-semibold text-ink transition-colors hover:border-sand-500 hover:text-sand-500 sm:self-auto"
           >
             All opportunities
           </Link>
-        </div>
+        </Reveal>
 
         {forms.length === 0 ? (
-          <div className="glass-card p-12 text-center md:p-14">
-            <p className="text-sm leading-6 text-slate-400">
-              No open opportunities are available at this time.
-            </p>
-            <p className="mt-2 text-xs text-slate-500">
-              New announcements will appear here once they are published.
-            </p>
-          </div>
+          <Reveal variant="wipe">
+            <div className="border-2 border-dashed border-ink/30 p-12 text-center">
+              <p className="text-ink">
+                No open opportunities are available at this time.
+              </p>
+              <p className="mt-2 text-sm text-ink-soft">
+                New announcements will appear here once they are published.
+              </p>
+            </div>
+          </Reveal>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {forms.map((form) => {
+          <ul className="border-y-2 border-ink">
+            {forms.map((form, index) => {
               const expired = isExpired(form.deadline);
 
               return (
-                <Link
+                <Reveal
+                  as="li"
                   key={form.id}
-                  href={`/f/${form.slug}`}
-                  className="glass-card group flex cursor-pointer flex-col p-7 transition-all duration-300 hover:-translate-y-1 hover:border-teal-400/20 md:p-8"
+                  variant="from-left"
+                  delay={index * 0.12}
+                  className="border-b-2 border-ink last:border-b-0"
                 >
-                  <div className="mb-5 flex items-center justify-between gap-4">
-                    <span className={expired ? "badge-closed" : "badge-published"}>
-                      {expired ? "Closed" : "Open"}
-                    </span>
-
-                    {form.deadline && (
-                      <span className="font-mono text-[11px] text-slate-500">
-                        {expired
-                          ? "Closed"
-                          : `Deadline: ${formatDate(form.deadline, {
-                              month: "short",
-                              day: "numeric",
-                            })}`}
-                      </span>
-                    )}
-                  </div>
-
-                  <h3 className="font-display text-lg font-semibold leading-snug tracking-tight text-white transition-colors group-hover:text-teal-200">
-                    {form.title}
-                  </h3>
-
-                  {form.description && (
-                    <p className="mt-3 line-clamp-2 text-sm leading-7 text-slate-300/80">
-                      {form.description}
-                    </p>
-                  )}
-
-                  {!expired && (
-                    <div className="mt-6 border-t border-ocean-700/30 pt-5">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-300 transition-all group-hover:gap-2 group-hover:text-teal-200">
-                        Apply now
-                        <svg
-                          className="h-4 w-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          strokeWidth={1.8}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"
-                          />
-                        </svg>
+                  <Link
+                    href={`/f/${form.slug}`}
+                    className={`group grid grid-cols-1 items-center gap-4 px-2 py-7 transition-colors duration-200 hover:bg-ink hover:text-paper md:grid-cols-12 md:px-5 ${
+                      expired ? "opacity-60" : ""
+                    }`}
+                  >
+                    <div className="md:col-span-2">
+                      <span
+                        className={`inline-block border-2 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.16em] ${
+                          expired
+                            ? "border-ink/40 text-ink-soft group-hover:border-paper/50 group-hover:text-paper/70"
+                            : "border-ink bg-sand-300 text-ink group-hover:border-sand-300"
+                        }`}
+                      >
+                        {expired ? "Closed" : "Open"}
                       </span>
                     </div>
-                  )}
-                </Link>
+
+                    <div className="md:col-span-7">
+                      <h3 className="font-display text-2xl leading-snug md:text-3xl">
+                        {form.title}
+                      </h3>
+
+                      {form.description && (
+                        <p className="mt-2 line-clamp-2 text-sm leading-7 text-ink/75 group-hover:text-paper/80">
+                          {form.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-4 md:col-span-3 md:justify-end">
+                      {form.deadline && (
+                        <span className="font-mono text-xs text-ink-soft group-hover:text-sand-300">
+                          {expired
+                            ? "Closed"
+                            : `Deadline ${formatDate(form.deadline, {
+                                month: "short",
+                                day: "numeric",
+                              })}`}
+                        </span>
+                      )}
+
+                      {!expired && (
+                        <span
+                          aria-hidden="true"
+                          className="text-2xl transition-transform duration-200 group-hover:translate-x-1.5"
+                        >
+                          &rarr;
+                        </span>
+                      )}
+                    </div>
+                  </Link>
+                </Reveal>
               );
             })}
-          </div>
+          </ul>
         )}
       </div>
     </section>

@@ -24,6 +24,22 @@ const config: Config = {
           100: "#bcdff5",
           50:  "#e8f4fc",
         },
+        // Warm accents and the light "paper" surface used on alternating sections.
+        sand: {
+          100: "#f6ecd9",
+          200: "#efdcb8",
+          300: "#e8c48a",
+          400: "#dcab63",
+          500: "#c98f3f",
+        },
+        paper: {
+          DEFAULT: "#f3efe6",
+          dark: "#e8e2d3",
+        },
+        ink: {
+          DEFAULT: "#0b2540",
+          soft: "#2c4a66",
+        },
         teal: {
           600: "#0d7873",
           500: "#0d9488",
@@ -34,9 +50,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ["var(--font-playfair)", "Georgia", "serif"],
-        body:    ["var(--font-dm-sans)", "system-ui", "sans-serif"],
-        mono:    ["var(--font-jetbrains)", "monospace"],
+        display: ["var(--font-display)", "Georgia", "serif"],
+        body:    ["var(--font-body)", "system-ui", "sans-serif"],
+        mono:    ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       backgroundImage: {
         "ocean-gradient":
