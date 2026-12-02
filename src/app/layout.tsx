@@ -17,6 +17,9 @@ import {
 import { ToastProvider } from "@/components/ui/Toast";
 import PublicActivityTracker from "@/components/monitoring/PublicActivityTracker";
 import CookieBanner from "@/components/layout/CookieBanner";
+import SeasonalDecor from "@/components/layout/SeasonalDecor";
+import { getSeasonalSettings } from "@/lib/seasonal-server";
+import { resolveSeasonalState } from "@/lib/seasonal";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -59,23 +62,41 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+// Re-check the date at least every five minutes so Auto mode flips on time.
+export const revalidate = 300;
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const seasonal = await getSeasonalSettings();
+  const season = resolveSeasonalState(seasonal);
+
   return (
     <html
       lang="en"
       className={`${playfair.variable} ${dmSans.variable} ${jetbrains.variable}`}
     >
-      <body className="bg-ocean-950 text-white font-body antialiased">
+      <body
+        className="bg-ocean-950 text-white font-body antialiased"
+        data-season={season.theme ?? undefined}
+        data-season-intensity={season.active ? seasonal.intensity : undefined}
+      >
         <ToastProvider>
           <Suspense fallback={null}>
             <PublicActivityTracker />
           </Suspense>
 
           {children}
+
+          {season.active && season.theme && (
+            <SeasonalDecor
+              theme={season.theme}
+              intensity={seasonal.intensity}
+              greeting={seasonal.themes[season.theme].greeting}
+            />
+          )}
 
           <CookieBanner />
         </ToastProvider>
