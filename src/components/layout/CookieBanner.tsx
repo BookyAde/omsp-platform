@@ -37,11 +37,11 @@ export default function CookieBanner() {
         We use essential cookies to run the site. With your permission we also
         use a visitor ID to see which pages are used, so we can improve OMSP.
         You can change this at any time.{" "}
-        <Link href="/cookies" className="text-teal-300 underline underline-offset-2">
+        <Link href="/cookies" className="text-sand-300 underline underline-offset-2">
           Cookie Policy
         </Link>{" "}
         ·{" "}
-        <Link href="/privacy" className="text-teal-300 underline underline-offset-2">
+        <Link href="/privacy" className="text-sand-300 underline underline-offset-2">
           Privacy Policy
         </Link>
       </p>
@@ -50,7 +50,7 @@ export default function CookieBanner() {
         <button
           type="button"
           onClick={() => choose("essential")}
-          className="btn-ghost justify-center px-5 py-2.5 text-sm"
+          className="btn-line !px-5 !py-2.5 !text-sm"
         >
           Essential only
         </button>
@@ -58,7 +58,7 @@ export default function CookieBanner() {
         <button
           type="button"
           onClick={() => choose("accepted")}
-          className="btn-primary justify-center px-5 py-2.5 text-sm"
+          className="btn-sand !px-5 !py-2.5 !text-sm"
         >
           Accept all
         </button>

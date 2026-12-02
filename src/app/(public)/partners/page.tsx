@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import PageHero from "@/components/public/PageHero";
+import Reveal from "@/components/ui/Reveal";
+import WaveEdge from "@/components/ui/WaveEdge";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import type { Sponsor } from "@/types";
 
@@ -14,10 +17,8 @@ export const revalidate = 3600;
 const TIERS = [
   {
     name: "Platinum",
+    rule: "#b8d4e8",
     price: "By discussion",
-    color: "from-sky-400/20 to-sky-500/5",
-    border: "border-sky-500/30",
-    badge: "text-sky-400 bg-sky-400/10",
     perks: [
       "Headline sponsor recognition across all platforms",
       "Logo on all event materials and communications",
@@ -29,10 +30,8 @@ const TIERS = [
   },
   {
     name: "Gold",
+    rule: "#e8c48a",
     price: "By discussion",
-    color: "from-yellow-400/15 to-yellow-500/5",
-    border: "border-yellow-500/25",
-    badge: "text-yellow-400 bg-yellow-400/10",
     perks: [
       "Logo on website and event materials",
       "Acknowledgement in communications",
@@ -43,10 +42,8 @@ const TIERS = [
   },
   {
     name: "Silver",
+    rule: "#94a3b8",
     price: "By discussion",
-    color: "from-slate-400/15 to-slate-500/5",
-    border: "border-slate-500/25",
-    badge: "text-slate-300 bg-slate-400/10",
     perks: [
       "Logo on website",
       "Acknowledgement in newsletters",
@@ -56,10 +53,8 @@ const TIERS = [
   },
   {
     name: "Community Partner",
+    rule: "#5eead4",
     price: "In-kind / flexible",
-    color: "from-teal-400/15 to-teal-500/5",
-    border: "border-teal-500/25",
-    badge: "text-teal-400 bg-teal-400/10",
     perks: [
       "Logo on website partners page",
       "Acknowledgement at events",
@@ -82,124 +77,179 @@ async function getSponsors(): Promise<Sponsor[]> {
   }
 }
 
+const WHY = [
+  {
+    stat: "Year 1",
+    label: "Structured roadmap",
+    body: "A clear twelve-month program with defined milestones and measurable outcomes.",
+  },
+  {
+    stat: "Virtual",
+    label: "Global reach",
+    body: "All programs are delivered online, open to members across institutions and borders.",
+  },
+  {
+    stat: "4",
+    label: "Core pillars",
+    body: "Student engagement, skill development, career exposure, and community impact.",
+  },
+  {
+    stat: "Month 12",
+    label: "Annual conference",
+    body: "A virtual showcase event with student presentations and institutional recognition.",
+  },
+];
+
 export default async function PartnersPage() {
   const sponsors = await getSponsors();
 
   return (
-    <div className="pt-24">
+    <div>
+      <PageHero
+        eyebrow="Partnerships"
+        title={
+          <>
+            Invest in the future{" "}
+            <span className="text-gradient-teal">of ocean science</span>
+          </>
+        }
+        lede="OMSP is building a generation of skilled, connected marine science professionals. Partner with us and place your organisation at the heart of that mission."
+      >
+        <Link href="/contact" className="btn-sand">
+          Get in touch
+        </Link>
 
-      {/* Hero */}
-      <section className="py-20 bg-ocean-900 relative overflow-hidden">
-        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-          <div className="absolute top-1/2 left-1/4 w-[500px] h-[300px] -translate-y-1/2
-                          rounded-full bg-teal-500/6 blur-[80px]" />
-        </div>
-        <div className="section-container relative z-10">
-          <span className="section-eyebrow">Partnerships</span>
-          <h1 className="font-display text-5xl lg:text-6xl font-bold text-white max-w-3xl leading-tight">
-            Invest in the Future<br />
-            <span className="text-gradient-teal">of Ocean Science</span>
-          </h1>
-          <p className="mt-6 text-slate-300 max-w-2xl leading-relaxed text-lg">
-            OMSP is building a generation of skilled, connected marine science professionals.
-            Partner with us and place your organisation at the heart of that mission.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-4">
-            <Link href="/contact" className="btn-primary px-8 py-3.5 text-base">
-              Get in Touch
-            </Link>
-            <a href="mailto:team@omspglobal.org" className="btn-ghost px-8 py-3.5 text-base">
-              team@omspglobal.org
-            </a>
-          </div>
-        </div>
-      </section>
+        <a href="mailto:team@omspglobal.org" className="btn-line">
+          team@omspglobal.org
+        </a>
+      </PageHero>
 
-      {/* Why partner */}
-      <section className="py-20 bg-ocean-950">
+      <section className="relative bg-paper py-20 text-ink md:py-28">
+        <WaveEdge color="#f3efe6" />
+
         <div className="section-container">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <span className="section-eyebrow">Why OMSP</span>
-            <h2 className="font-display text-4xl font-bold text-white">Why Partner With OMSP?</h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {[
-              { stat: "Year 1",   label: "Structured Roadmap",    body: "A clear twelve-month program with defined milestones and measurable outcomes." },
-              { stat: "Virtual",  label: "Global Reach",          body: "All programs are delivered online, open to members across institutions and borders." },
-              { stat: "4",        label: "Core Pillars",          body: "Student engagement, skill development, career exposure, and community impact." },
-              { stat: "Month 12", label: "Annual Conference",     body: "A virtual showcase event with student presentations and institutional recognition." },
-            ].map(({ stat, label, body }) => (
-              <div key={label} className="glass-card p-7">
-                <span className="font-display text-3xl font-bold text-teal-400 block mb-1">{stat}</span>
-                <span className="font-semibold text-white text-sm block mb-3">{label}</span>
-                <p className="text-slate-400 text-xs leading-relaxed">{body}</p>
-              </div>
+          <Reveal variant="rise" className="mb-14 max-w-2xl">
+            <span className="section-eyebrow !text-ink-soft">Why OMSP</span>
+            <h2 className="mt-4 font-display text-4xl leading-[1.08] md:text-5xl">
+              Why partner with OMSP?
+            </h2>
+          </Reveal>
+
+          <div className="grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+            {WHY.map((item, index) => (
+              <Reveal key={item.label} variant="rise" delay={index * 0.1}>
+                <div className="border-t-[3px] border-ink pt-5">
+                  <p className="font-display text-5xl leading-none">
+                    {item.stat}
+                  </p>
+
+                  <h3 className="mt-5 font-mono text-[11px] uppercase tracking-[0.2em] text-ink-soft">
+                    {item.label}
+                  </h3>
+
+                  <p className="mt-3 text-sm leading-7 text-ink/80">
+                    {item.body}
+                  </p>
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Sponsorship tiers */}
-      <section className="py-20 bg-ocean-900">
+      <section className="relative bg-ocean-900 py-20 md:py-28">
+        <WaveEdge color="#041529" />
+
         <div className="section-container">
-          <div className="text-center max-w-xl mx-auto mb-14">
+          <Reveal variant="rise" className="mb-14 max-w-2xl">
             <span className="section-eyebrow">Sponsorship</span>
-            <h2 className="font-display text-4xl font-bold text-white">Partnership Tiers</h2>
-            <p className="mt-4 text-slate-400 text-sm">
-              All partnerships are tailored to your organisation&apos;s goals. Contact us to discuss what works best.
+            <h2 className="mt-4 font-display text-4xl leading-[1.08] text-white md:text-5xl">
+              Partnership tiers
+            </h2>
+            <p className="mt-5 text-lg leading-8 text-slate-200/90">
+              All partnerships are tailored to your organisation&apos;s goals.
+              Contact us to discuss what works best.
             </p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {TIERS.map((tier) => (
-              <div
+          </Reveal>
+
+          <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {TIERS.map((tier, index) => (
+              <Reveal
                 key={tier.name}
-                className={`glass-card p-7 bg-gradient-to-b ${tier.color} border ${tier.border} flex flex-col`}
+                variant="wipe"
+                delay={index * 0.12}
+                className={index % 2 === 1 ? "lg:mt-12" : ""}
               >
-                <span className={`self-start px-3 py-1 rounded-full text-xs font-semibold mb-5 ${tier.badge}`}>
-                  {tier.name}
-                </span>
-                <p className="font-mono text-xs text-slate-500 mb-6">{tier.price}</p>
-                <ul className="space-y-3 flex-1">
-                  {tier.perks.map((perk) => (
-                    <li key={perk} className="flex items-start gap-2 text-slate-300 text-xs leading-relaxed">
-                      <svg className="w-3.5 h-3.5 text-teal-400 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                      </svg>
-                      {perk}
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/contact" className="mt-8 btn-ghost text-center text-xs py-2.5 justify-center">
-                  Enquire
-                </Link>
-              </div>
+                <article
+                  className="flex h-full flex-col border border-ocean-600/80 border-t-[5px] bg-ocean-800 p-7"
+                  style={{ borderTopColor: tier.rule }}
+                >
+                  <h3 className="font-display text-2xl text-white">
+                    {tier.name}
+                  </h3>
+
+                  <p className="mt-1 font-mono text-xs text-slate-400">
+                    {tier.price}
+                  </p>
+
+                  <ul className="mt-6 flex-1 space-y-3">
+                    {tier.perks.map((perk) => (
+                      <li
+                        key={perk}
+                        className="flex gap-3 text-sm leading-6 text-slate-200/90"
+                      >
+                        <span aria-hidden="true" className="text-sand-300">
+                          &ndash;
+                        </span>
+                        {perk}
+                      </li>
+                    ))}
+                  </ul>
+
+                  <Link href="/contact" className="btn-line mt-8 !py-2.5 text-xs">
+                    Enquire
+                  </Link>
+                </article>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Current sponsors */}
       {sponsors.length > 0 && (
-        <section className="py-16 bg-ocean-950">
+        <section className="relative bg-paper py-20 text-ink md:py-24">
+          <WaveEdge color="#f3efe6" />
+
           <div className="section-container">
-            <p className="text-center text-slate-500 text-xs uppercase tracking-widest font-mono mb-10">
-              Current Partners
-            </p>
-            <div className="flex flex-wrap justify-center gap-4">
-              {sponsors.map((s) => (
-                <a
-                  key={s.id}
-                  href={s.website_url ?? "#"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="glass-card px-10 py-6 hover:border-teal-500/30 transition-colors flex items-center justify-center min-w-[180px]"
-                >
-                  {s.logo_url
-                    // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={s.logo_url} alt={s.name} className="h-9 object-contain opacity-70 hover:opacity-100 transition-opacity" />
-                    : <span className="text-slate-300 font-medium text-sm">{s.name}</span>
-                  }
-                </a>
+            <Reveal variant="rise" className="mb-10">
+              <span className="section-eyebrow !text-ink-soft">
+                Current partners
+              </span>
+            </Reveal>
+
+            <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
+              {sponsors.map((s, index) => (
+                <Reveal key={s.id} variant="rise" delay={Math.min(index, 5) * 0.06}>
+                  <a
+                    href={s.website_url ?? "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-28 items-center justify-center border-2 border-ink bg-white p-4 transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0_0_#0b2540]"
+                  >
+                    {s.logo_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={s.logo_url}
+                        alt={s.name}
+                        className="max-h-12 max-w-full object-contain"
+                      />
+                    ) : (
+                      <span className="text-center font-display text-lg text-ink">
+                        {s.name}
+                      </span>
+                    )}
+                  </a>
+                </Reveal>
               ))}
             </div>
           </div>

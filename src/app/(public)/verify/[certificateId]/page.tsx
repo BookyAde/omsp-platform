@@ -84,11 +84,11 @@ export default async function CertificateVerificationPage({
   const styles = getStatusStyles();
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 px-4 py-16 text-white">
-      <div className="mx-auto max-w-4xl overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.04] shadow-[0_0_80px_rgba(0,0,0,0.45)] backdrop-blur-xl">
-        <div className="border-b border-white/10 bg-white/[0.03] px-8 py-10">
+    <main className="min-h-screen bg-ocean-950 px-4 py-16 text-white">
+      <div className="mx-auto max-w-4xl overflow-hidden border-2 border-sand-300/70 bg-ocean-800 shadow-[10px_10px_0_0_rgba(232,196,138,0.25)]">
+        <div className="border-b border-ocean-600 bg-ocean-900 px-8 py-10">
           <div className="flex flex-col items-center text-center">
-            <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-cyan-400/20 bg-cyan-400/10">
+            <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-sand-300/40 bg-sand-300/10">
               <img
                 src="/images/omsp-mark.png"
                 alt="OMSP"
@@ -96,11 +96,11 @@ export default async function CertificateVerificationPage({
               />
             </div>
 
-            <p className="text-xs uppercase tracking-[0.45em] text-cyan-300">
+            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-sand-300">
               Organization of Marine Science Professionals
             </p>
 
-            <h1 className="mt-4 text-4xl font-bold tracking-tight">
+            <h1 className="mt-4 font-display text-4xl md:text-5xl">
               Certificate Verification Portal
             </h1>
 
@@ -113,7 +113,7 @@ export default async function CertificateVerificationPage({
 
         <div className="p-8 md:p-10">
           {error || !certificate ? (
-            <div className="rounded-3xl border border-red-500/20 bg-red-500/10 p-8">
+            <div className="rounded-none border border-red-500/20 bg-red-500/10 p-8">
               <div className="inline-flex rounded-full border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-300">
                 Certificate Not Found
               </div>
@@ -128,7 +128,7 @@ export default async function CertificateVerificationPage({
                 ID is correct or contact the organization directly.
               </p>
 
-              <div className="mt-8 rounded-2xl border border-white/10 bg-black/20 p-5">
+              <div className="mt-8 rounded-none border border-white/10 bg-black/20 p-5">
                 <p className="text-xs uppercase tracking-[0.2em] text-slate-500">
                   Certificate ID Checked
                 </p>
@@ -160,7 +160,7 @@ export default async function CertificateVerificationPage({
                   </h2>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-black/20 px-5 py-4 text-right">
+                <div className="rounded-none border border-white/10 bg-black/20 px-5 py-4 text-right">
                   <p className="text-xs uppercase tracking-[0.2em] text-slate-500">
                     Verification Status
                   </p>
@@ -207,7 +207,7 @@ export default async function CertificateVerificationPage({
               </div>
 
               <div
-                className={`mt-10 rounded-3xl border p-6 leading-7 ${styles.card}`}
+                className={`mt-10 rounded-none border p-6 leading-7 ${styles.card}`}
               >
                 {isValid &&
                   "This certificate is officially recognized by the Organization of Marine Science Professionals and remains valid at the time of verification."}
@@ -219,7 +219,7 @@ export default async function CertificateVerificationPage({
                   "This certificate has been revoked by the issuing organization and should no longer be treated as active or valid."}
               </div>
 
-              <div className="mt-10 rounded-3xl border border-white/10 bg-black/20 p-6">
+              <div className="mt-10 rounded-none border border-white/10 bg-black/20 p-6">
                 <h3 className="text-lg font-semibold">
                   About OMSP Verification
                 </h3>
@@ -238,7 +238,7 @@ export default async function CertificateVerificationPage({
           <div className="mt-12 flex flex-wrap gap-4">
             <Link
               href="/"
-              className="rounded-full bg-cyan-400 px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+              className="btn-sand"
             >
               Return to OMSP Website
             </Link>
@@ -264,7 +264,7 @@ function Info({
   value: string | null;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
+    <div className="rounded-none border border-white/10 bg-black/20 p-5">
       <p className="text-xs uppercase tracking-[0.25em] text-slate-500">
         {label}
       </p>

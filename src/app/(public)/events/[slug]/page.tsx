@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import { formatDate } from "@/lib/utils";
+import { DateBlock, attendanceLabel } from "@/components/public/event-ui";
+import Reveal from "@/components/ui/Reveal";
+import WaveEdge from "@/components/ui/WaveEdge";
 import type { Event } from "@/types";
 
 interface EventPageProps {
@@ -26,7 +29,7 @@ function LinkifiedText({ text }: { text: string }) {
               href={part}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-teal-400 hover:text-teal-300 underline underline-offset-4"
+              className="break-all text-ink underline decoration-sand-500 decoration-2 underline-offset-4 hover:decoration-4"
             >
               {part}
             </a>
@@ -66,120 +69,139 @@ export default async function EventPage({ params }: EventPageProps) {
 
   const event = data as Event;
 
-  return (
-    <main className="pt-24 bg-ocean-950 min-h-screen">
-      <section className="py-16">
-        <div className="section-container max-w-5xl">
-          <Link
-            href="/events"
-            className="text-sm text-teal-400 hover:text-teal-300"
-          >
-            ← Back to events
-          </Link>
+  const facts: { label: string; value: string }[] = [
+    { label: "Date", value: formatDate(event.event_date) },
+    event.start_time
+      ? {
+          label: "Time",
+          value: event.end_time
+            ? `${event.start_time} to ${event.end_time}`
+            : event.start_time,
+        }
+      : null,
+    event.attendance_type
+      ? {
+          label: "Format",
+          value:
+            attendanceLabel[event.attendance_type] ?? event.attendance_type,
+        }
+      : null,
+    event.location ? { label: "Where", value: event.location } : null,
+    event.capacity
+      ? { label: "Capacity", value: `${event.capacity} places` }
+      : null,
+  ].filter((f): f is { label: string; value: string } => f !== null);
 
-          <article className="mt-8 glass-card overflow-hidden">
+  return (
+    <div>
+      <section className="relative bg-ocean-900 pb-16 pt-36 md:pb-24 md:pt-44">
+        <div className="section-container">
+          <Reveal variant="rise" className="max-w-4xl">
+            <Link
+              href="/events"
+              className="inline-block border-b-2 border-sand-300/50 pb-0.5 font-mono text-xs uppercase tracking-[0.18em] text-sand-300 transition-colors hover:border-sand-300"
+            >
+              &larr; All events
+            </Link>
+
+            <div className="mt-8 flex items-center gap-5">
+              <DateBlock value={event.event_date} tone="sand" />
+
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-slate-300">
+                {attendanceLabel[event.attendance_type] ??
+                  event.attendance_type ??
+                  "Event"}
+              </p>
+            </div>
+
+            <h1 className="mt-6 font-display text-4xl leading-[1.08] text-white md:text-6xl">
+              {event.title}
+            </h1>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="relative bg-paper py-16 text-ink md:py-24">
+        <WaveEdge color="#f3efe6" />
+
+        <div className="section-container grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
+          <div className="order-2 lg:order-1 lg:col-span-7 xl:col-span-8">
             {event.cover_image_url && (
-              <div className="bg-ocean-900 border-b border-ocean-800">
-                <img
-                  src={event.cover_image_url}
-                  alt={event.title}
-                  className="w-full max-h-[520px] object-contain"
-                />
-              </div>
+              <Reveal variant="rise" className="mb-12">
+                <div className="border-2 border-ink bg-paper-dark shadow-[8px_8px_0_0_#0b2540]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={event.cover_image_url}
+                    alt={event.title}
+                    className="max-h-[520px] w-full object-contain"
+                  />
+                </div>
+              </Reveal>
             )}
 
-            <div className="p-7 md:p-10">
-              <p className="font-mono text-xs text-teal-400 mb-3">
-                {formatDate(event.event_date)}
-              </p>
+            {event.description ? (
+              <Reveal variant="rise">
+                <span className="section-eyebrow !text-ink-soft">The details</span>
 
-              <h1 className="font-display text-4xl md:text-5xl font-bold text-white leading-tight">
-                {event.title}
-              </h1>
+                <h2 className="mt-4 font-display text-3xl leading-tight md:text-4xl">
+                  About this event
+                </h2>
 
-              <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                {event.location && (
-                  <div className="rounded-xl border border-ocean-800 bg-ocean-900/60 p-4">
-                    <p className="text-slate-500 font-mono text-xs mb-1">
-                      Location
-                    </p>
-                    <p className="text-slate-300">{event.location}</p>
-                  </div>
-                )}
-
-                {event.attendance_type && (
-                  <div className="rounded-xl border border-ocean-800 bg-ocean-900/60 p-4">
-                    <p className="text-slate-500 font-mono text-xs mb-1">
-                      Attendance
-                    </p>
-                    <p className="text-slate-300 capitalize">
-                      {event.attendance_type}
-                    </p>
-                  </div>
-                )}
-
-                {event.start_time && (
-                  <div className="rounded-xl border border-ocean-800 bg-ocean-900/60 p-4">
-                    <p className="text-slate-500 font-mono text-xs mb-1">
-                      Start Time
-                    </p>
-                    <p className="text-slate-300">{event.start_time}</p>
-                  </div>
-                )}
-
-                {event.end_time && (
-                  <div className="rounded-xl border border-ocean-800 bg-ocean-900/60 p-4">
-                    <p className="text-slate-500 font-mono text-xs mb-1">
-                      End Time
-                    </p>
-                    <p className="text-slate-300">{event.end_time}</p>
-                  </div>
-                )}
-
-                {event.capacity && (
-                  <div className="rounded-xl border border-ocean-800 bg-ocean-900/60 p-4">
-                    <p className="text-slate-500 font-mono text-xs mb-1">
-                      Capacity
-                    </p>
-                    <p className="text-slate-300">{event.capacity}</p>
-                  </div>
-                )}
-              </div>
-
-              {event.description && (
-                <div className="mt-10">
-                  <h2 className="font-display text-2xl font-bold text-white mb-4">
-                    About this event
-                  </h2>
-
-                  <div className="text-slate-300 leading-8 whitespace-pre-line">
-                    <LinkifiedText text={event.description} />
-                  </div>
+                <div className="mt-6 whitespace-pre-line text-lg leading-9 text-ink/85">
+                  <LinkifiedText text={event.description} />
                 </div>
-              )}
+              </Reveal>
+            ) : (
+              <p className="text-ink-soft">
+                More details about this event will be added soon.
+              </p>
+            )}
+          </div>
 
-              {event.registration_form?.slug && (
-                <div className="mt-10 rounded-2xl border border-teal-500/20 bg-teal-500/10 p-6">
-                  <h3 className="text-white font-display text-xl font-bold mb-2">
-                    Registration
+          <aside className="order-1 space-y-8 self-start lg:order-2 lg:col-span-5 lg:sticky lg:top-28 xl:col-span-4">
+            <Reveal variant="from-right">
+              <dl className="border-2 border-ink bg-ink p-7 text-paper shadow-[6px_6px_0_0_#e8c48a]">
+                {facts.map((fact) => (
+                  <div
+                    key={fact.label}
+                    className="border-b border-paper/15 py-4 first:pt-0 last:border-b-0 last:pb-0"
+                  >
+                    <dt className="font-mono text-[11px] uppercase tracking-[0.2em] text-sand-300">
+                      {fact.label}
+                    </dt>
+
+                    <dd className="mt-1.5 font-display text-xl leading-snug">
+                      {fact.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Reveal>
+
+            {event.registration_form?.slug && (
+              <Reveal variant="from-right" delay={0.12}>
+                <div className="border-2 border-ink bg-sand-300 p-7">
+                  <h3 className="font-display text-2xl leading-tight text-ink">
+                    Reserve your place
                   </h3>
 
-                  <p className="text-slate-400 text-sm mb-5">
-                    Complete the linked form to register for this event.
+                  <p className="mt-3 text-sm leading-7 text-ink/80">
+                    Complete the registration form and we will confirm your
+                    place by email.
                   </p>
 
                   <Link
                     href={`/f/${event.registration_form.slug}`}
-                    className="inline-flex rounded-full bg-teal-500 px-6 py-3 text-sm font-semibold text-ocean-950 hover:bg-teal-400 transition-colors"
+                    className="btn-ink mt-6 w-full"
                   >
                     Register for this event
                   </Link>
                 </div>
-              )}
-            </div>
-          </article>
+              </Reveal>
+            )}
+          </aside>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

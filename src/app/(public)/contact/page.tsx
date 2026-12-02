@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import PageHero from "@/components/public/PageHero";
+import Reveal from "@/components/ui/Reveal";
+import WaveEdge from "@/components/ui/WaveEdge";
 import { useState } from "react";
 import type { ContactInput } from "@/lib/validations";
 
@@ -47,104 +50,123 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="pt-24">
-      <section className="py-20 bg-ocean-900">
-        <div className="section-container">
-          <span className="section-eyebrow">Get in Touch</span>
-          <h1 className="font-display text-5xl font-bold text-white max-w-2xl leading-tight">
-            Contact OMSP
-          </h1>
-        </div>
-      </section>
+    <div>
+      <PageHero
+        eyebrow="Get in touch"
+        title="Contact OMSP"
+        lede="Questions, partnership ideas or something to share? Write to us and the right person will reply."
+      />
 
-      <section className="py-20 bg-ocean-950">
-        <div className="section-container">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+      <section className="relative bg-paper py-20 text-ink md:py-28">
+        <WaveEdge color="#f3efe6" />
 
-            {/* Contact info */}
-            <div>
-              <h2 className="font-display text-xl font-bold text-white mb-6">Contact Details</h2>
-              <div className="space-y-5">
-                {[
-                  { label: "General Support", email: "support@omspglobal.org" },
-                  { label: "Team",            email: "team@omspglobal.org" },
-                  { label: "Partnerships",    email: "admin@omspglobal.org" },
-                ].map(({ label, email }) => (
-                  <div key={email} className="glass-card p-5">
-                    <p className="text-slate-500 text-xs font-mono mb-1">{label}</p>
-                    <a href={`mailto:${email}`} className="text-teal-400 hover:text-teal-300 text-sm transition-colors">
-                      {email}
-                    </a>
-                  </div>
-                ))}
-              </div>
-            </div>
+        <div className="section-container grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
+          <Reveal variant="from-left" className="lg:col-span-4">
+            <span className="section-eyebrow !text-ink-soft">Write to us</span>
 
-            {/* Form */}
-            <div className="lg:col-span-2">
-              {status === "success" ? (
-                <div className="glass-card p-10 text-center">
-                  <div className="w-14 h-14 rounded-full bg-teal-500/15 flex items-center justify-center mx-auto mb-4">
-                    <svg className="w-7 h-7 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                    </svg>
-                  </div>
-                  <h3 className="font-display text-xl font-bold text-white mb-2">Message Sent</h3>
-                  <p className="text-slate-400 text-sm">Thank you for reaching out. We will be in touch soon.</p>
-                  <button onClick={() => setStatus("idle")} className="btn-ghost mt-6 text-sm px-6 py-2.5">
-                    Send Another
-                  </button>
+            <h2 className="mt-4 font-display text-3xl leading-tight">
+              Contact details
+            </h2>
+
+            <ul className="mt-8 border-t-2 border-ink">
+              {[
+                { label: "General support", email: "support@omspglobal.org" },
+                { label: "Team", email: "team@omspglobal.org" },
+                { label: "Partnerships", email: "admin@omspglobal.org" },
+              ].map(({ label, email }) => (
+                <li key={email} className="border-b-2 border-ink py-5">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-soft">
+                    {label}
+                  </p>
+
+                  <a
+                    href={`mailto:${email}`}
+                    className="mt-1.5 inline-block break-all font-display text-xl underline decoration-sand-500 decoration-2 underline-offset-4 hover:decoration-4"
+                  >
+                    {email}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+
+          <Reveal variant="from-right" className="lg:col-span-8">
+            {status === "success" ? (
+              <div className="border-2 border-ink bg-ocean-900 p-10 text-center shadow-[8px_8px_0_0_#e8c48a] md:p-14">
+                <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center bg-sand-300 text-ink">
+                  <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                  </svg>
                 </div>
-              ) : (
-                <form onSubmit={handleSubmit} className="glass-card p-8 space-y-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    <div>
-                      <label className="form-label" htmlFor="name">Full Name</label>
-                      <input id="name" name="name" type="text" required className="form-input"
-                        placeholder="Your name" value={form.name} onChange={handleChange} />
-                    </div>
-                    <div>
-                      <label className="form-label" htmlFor="email">Email Address</label>
-                      <input id="email" name="email" type="email" required className="form-input"
-                        placeholder="your@email.com" value={form.email} onChange={handleChange} />
-                    </div>
-                  </div>
+
+                <h3 className="font-display text-3xl text-white">Message sent</h3>
+
+                <p className="mt-3 text-slate-200/90">
+                  Thank you for reaching out. We will be in touch soon.
+                </p>
+
+                <button onClick={() => setStatus("idle")} className="btn-line mt-8">
+                  Send another
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSubmit}
+                className="space-y-5 border-2 border-ink bg-ocean-900 p-7 shadow-[8px_8px_0_0_#e8c48a] md:p-10"
+              >
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div>
-                    <label className="form-label" htmlFor="subject">Subject</label>
-                    <input id="subject" name="subject" type="text" required className="form-input"
-                      placeholder="What is this about?" value={form.subject} onChange={handleChange} />
+                    <label className="form-label" htmlFor="name">Full name</label>
+                    <input id="name" name="name" type="text" required className="form-input"
+                      placeholder="Your name" value={form.name} onChange={handleChange} />
                   </div>
+
                   <div>
-                    <label className="form-label" htmlFor="message">Message</label>
-                    <textarea id="message" name="message" required rows={6} className="form-input resize-none"
-                      placeholder="Tell us more..." value={form.message} onChange={handleChange} />
+                    <label className="form-label" htmlFor="email">Email address</label>
+                    <input id="email" name="email" type="email" required className="form-input"
+                      placeholder="your@email.com" value={form.email} onChange={handleChange} />
                   </div>
-                  <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-300">
-                    <input
-                      type="checkbox"
-                      checked={consent}
-                      onChange={(e) => setConsent(e.target.checked)}
-                      className="mt-1 h-4 w-4 shrink-0 accent-teal-500"
-                      required
-                    />
-                    <span>
-                      I have read the{" "}
-                      <Link href="/privacy" target="_blank" className="text-teal-300 underline underline-offset-2">
-                        Privacy Policy
-                      </Link>{" "}
-                      and I consent to OMSP using my details to respond to this message.
-                    </span>
-                  </label>
-                  {status === "error" && (
-                    <p className="text-red-400 text-sm">{errorMsg}</p>
-                  )}
-                  <button type="submit" disabled={status === "loading"} className="btn-primary w-full justify-center py-3.5">
-                    {status === "loading" ? "Sending..." : "Send Message"}
-                  </button>
-                </form>
-              )}
-            </div>
-          </div>
+                </div>
+
+                <div>
+                  <label className="form-label" htmlFor="subject">Subject</label>
+                  <input id="subject" name="subject" type="text" required className="form-input"
+                    placeholder="What is this about?" value={form.subject} onChange={handleChange} />
+                </div>
+
+                <div>
+                  <label className="form-label" htmlFor="message">Message</label>
+                  <textarea id="message" name="message" required rows={6} className="form-input resize-none"
+                    placeholder="Tell us more..." value={form.message} onChange={handleChange} />
+                </div>
+
+                <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-sand-300"
+                    required
+                  />
+                  <span>
+                    I have read the{" "}
+                    <Link href="/privacy" target="_blank" className="text-sand-300 underline underline-offset-2">
+                      Privacy Policy
+                    </Link>{" "}
+                    and I consent to OMSP using my details to respond to this message.
+                  </span>
+                </label>
+
+                {status === "error" && (
+                  <p className="text-sm text-red-300">{errorMsg}</p>
+                )}
+
+                <button type="submit" disabled={status === "loading"} className="btn-sand w-full">
+                  {status === "loading" ? "Sending..." : "Send message"}
+                </button>
+              </form>
+            )}
+          </Reveal>
         </div>
       </section>
     </div>

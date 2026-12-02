@@ -47,7 +47,7 @@ export default function Header() {
                   className={cn(
                     "px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-150",
                     active
-                      ? "text-teal-400 bg-teal-500/10"
+                      ? "text-sand-300 bg-sand-300/10"
                       : "text-slate-300 hover:text-white hover:bg-ocean-800/60"
                   )}
                 >
@@ -59,7 +59,7 @@ export default function Header() {
 
           {/* Desktop CTA */}
           <div className="hidden lg:flex items-center gap-3">
-            <Link href="/opportunities" className="btn-primary text-sm px-5 py-2.5">
+            <Link href="/opportunities" className="btn-sand !px-5 !py-2.5">
               Apply Now
             </Link>
           </div>
@@ -98,7 +98,7 @@ export default function Header() {
                 className={cn(
                   "px-4 py-3 rounded-lg text-sm font-medium transition-colors duration-150",
                   active
-                    ? "text-teal-400 bg-teal-500/10"
+                    ? "text-sand-300 bg-sand-300/10"
                     : "text-slate-300 hover:text-white hover:bg-ocean-800/60"
                 )}
               >
@@ -106,7 +106,7 @@ export default function Header() {
               </Link>
             );
           })}
-          <Link href="/opportunities" className="btn-primary mt-2 justify-center">
+          <Link href="/opportunities" className="btn-sand mt-2">
             Apply Now
           </Link>
         </nav>

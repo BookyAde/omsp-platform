@@ -54,18 +54,18 @@ export default async function PublicFormPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-ocean-950 text-white">
-      <header className="sticky top-0 z-30 border-b border-ocean-800/60 bg-ocean-950/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b-2 border-sand-300/60 bg-ocean-950/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
           <a
             href="/"
-            className="text-sm font-semibold text-teal-400 transition-colors hover:text-teal-300"
+            className="font-display text-xl text-sand-300 transition-colors hover:text-white"
           >
             OMSP
           </a>
 
           <a
             href="/opportunities"
-            className="text-xs font-medium text-slate-400 transition-colors hover:text-white"
+            className="font-mono text-xs uppercase tracking-[0.16em] text-slate-300 transition-colors hover:text-sand-300"
           >
             Opportunities
           </a>
@@ -73,12 +73,12 @@ export default async function PublicFormPage({ params }: PageProps) {
       </header>
 
       <main className="mx-auto w-full max-w-4xl px-6 py-10 lg:py-14">
-        <section className="mb-8 rounded-3xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.25em] text-teal-400">
+        <section className="mb-8 border border-ocean-600/80 border-t-[5px] border-t-sand-300 bg-ocean-800 p-6 sm:p-8">
+          <p className="mb-3 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-sand-300">
             OMSP Application Portal
           </p>
 
-          <h1 className="font-display text-3xl font-bold leading-tight text-white lg:text-4xl">
+          <h1 className="font-display text-3xl leading-tight text-white lg:text-5xl">
             {form.title}
           </h1>
 
@@ -89,16 +89,16 @@ export default async function PublicFormPage({ params }: PageProps) {
           )}
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            <span className="rounded-full border border-teal-400/20 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-300">
+            <span className="border border-sand-300/50 bg-sand-300/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.14em] text-sand-300">
               Professional Application
             </span>
 
             {form.deadline && (
               <span
-                className={`rounded-full border px-3 py-1 text-xs font-mono ${
+                className={`border px-3 py-1 font-mono text-[11px] uppercase tracking-[0.14em] ${
                   expired
                     ? "border-red-400/20 bg-red-500/10 text-red-300"
-                    : "border-white/10 bg-white/5 text-slate-300"
+                    : "border-ocean-600 bg-ocean-900 text-slate-200"
                 }`}
               >
                 {expired
@@ -110,8 +110,8 @@ export default async function PublicFormPage({ params }: PageProps) {
         </section>
 
         {expired ? (
-          <div className="glass-card p-10 text-center sm:p-12">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-500/10">
+          <div className="border-2 border-dashed border-ocean-600 p-10 text-center sm:p-12">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center bg-red-500/10">
               <svg
                 className="h-7 w-7 text-red-400"
                 fill="none"
@@ -127,7 +127,7 @@ export default async function PublicFormPage({ params }: PageProps) {
               </svg>
             </div>
 
-            <h2 className="font-display mb-2 text-xl font-bold text-white">
+            <h2 className="mb-2 font-display text-2xl text-white">
               This form is now closed
             </h2>
 
@@ -138,7 +138,7 @@ export default async function PublicFormPage({ params }: PageProps) {
 
             <a
               href="/opportunities"
-              className="btn-ghost mt-6 inline-flex px-6 py-2.5 text-sm"
+              className="btn-line mt-6"
             >
               View Other Opportunities
             </a>

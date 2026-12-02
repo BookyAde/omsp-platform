@@ -1,5 +1,7 @@
 import Link from "next/link";
+import PageHero from "@/components/public/PageHero";
 import PolicyContent from "@/components/public/PolicyContent";
+import WaveEdge from "@/components/ui/WaveEdge";
 import { getPublishedPolicy } from "@/lib/policies";
 import { POLICY_META, type PolicyType } from "@/lib/policy-meta";
 
@@ -21,48 +23,42 @@ export default async function PolicyPage({ type }: { type: PolicyType }) {
   const doc = await getPublishedPolicy(type);
 
   return (
-    <div className="pt-24">
-      <section className="py-16 bg-ocean-900">
-        <div className="section-container max-w-4xl">
-          <span className="section-eyebrow">Legal</span>
+    <div>
+      <PageHero
+        eyebrow="Legal"
+        title={meta.label}
+        lede={
+          doc
+            ? `Version ${doc.version}, effective ${formatDate(doc.effective_date)}`
+            : meta.description
+        }
+      />
 
-          <h1 className="font-display text-4xl md:text-5xl font-bold text-white leading-tight">
-            {meta.label}
-          </h1>
+      <section className="relative bg-paper py-16 text-ink md:py-24">
+        <WaveEdge color="#f3efe6" />
 
+        <div className="section-container max-w-3xl">
           {doc ? (
-            <p className="mt-4 text-sm text-slate-400">
-              Version {doc.version} · Effective {formatDate(doc.effective_date)}
-            </p>
+            <PolicyContent doc={doc} className="policy-prose-paper" />
           ) : (
-            <p className="mt-4 text-slate-300/90">{meta.description}</p>
-          )}
-        </div>
-      </section>
-
-      <section className="py-14 bg-ocean-950">
-        <div className="section-container max-w-4xl">
-          {doc ? (
-            <PolicyContent doc={doc} />
-          ) : (
-            <div className="glass-card p-8 text-center">
-              <p className="text-slate-300">
+            <div className="border-2 border-dashed border-ink/30 p-10 text-center">
+              <p className="text-ink">
                 This document is being finalised and will be published here
                 soon.
               </p>
 
-              <p className="mt-2 text-sm text-slate-400">
+              <p className="mt-2 text-sm text-ink-soft">
                 Questions in the meantime? Email{" "}
                 <a
                   href="mailto:support@omspglobal.org"
-                  className="text-teal-400 hover:text-teal-300"
+                  className="text-ink underline decoration-sand-500 decoration-2 underline-offset-4"
                 >
                   support@omspglobal.org
                 </a>
                 .
               </p>
 
-              <Link href="/" className="btn-ghost mt-6 inline-flex px-6 py-2.5 text-sm">
+              <Link href="/" className="btn-line-ink mt-6">
                 Back to home
               </Link>
             </div>

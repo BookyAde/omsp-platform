@@ -44,7 +44,7 @@ export default function Footer() {
                 <a
                   key={social.label}
                   href={social.href}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-ocean-700/50 bg-ocean-800/70 font-mono text-xs text-slate-400 transition-all duration-300 hover:-translate-y-0.5 hover:border-teal-400/30 hover:bg-ocean-700/70 hover:text-teal-300"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-ocean-700/50 bg-ocean-800/70 font-mono text-xs text-slate-400 transition-all duration-300 hover:-translate-y-0.5 hover:border-sand-300/50 hover:bg-ocean-700/70 hover:text-sand-300"
                   aria-label={social.label}
                 >
                   {social.abbr}
@@ -64,7 +64,7 @@ export default function Footer() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="text-sm leading-6 text-slate-400 transition-colors duration-200 hover:text-teal-300"
+                      className="text-sm leading-6 text-slate-400 transition-colors duration-200 hover:text-sand-300"
                     >
                       {link.label}
                     </Link>

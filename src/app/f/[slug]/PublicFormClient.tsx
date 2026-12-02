@@ -275,13 +275,13 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {isMultiStep ? (
-        <div className="rounded-3xl border border-white/10 bg-white/[0.025] p-5 backdrop-blur-sm sm:p-6">
+        <div className="border border-ocean-600/80 border-t-[4px] border-t-sand-300 bg-ocean-800 p-5 sm:p-6">
           <div className="mb-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-teal-400">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-sand-300">
               Step {step + 1} of {steps.length}
             </p>
 
-            <h2 className="mt-2 font-display text-xl font-bold text-white">
+            <h2 className="mt-2 font-display text-2xl text-white">
               {currentStep.title}
             </h2>
 
@@ -303,15 +303,15 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
           </div>
         </div>
       ) : (
-        <div className="rounded-3xl border border-white/10 bg-white/[0.025] p-5 backdrop-blur-sm sm:p-6">
+        <div className="border border-ocean-600/80 border-t-[4px] border-t-sand-300 bg-ocean-800 p-5 sm:p-6">
           <div className="mb-2 flex justify-between text-xs text-slate-500">
             <span>Application progress</span>
             <span>{progress}%</span>
           </div>
 
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="h-1.5 overflow-hidden bg-white/10">
             <div
-              className="h-full rounded-full bg-teal-500 transition-all duration-300"
+              className="h-full bg-sand-300 transition-all duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -337,14 +337,14 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
         </div>
       )}
 
-      <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-5">
+      <div className="border border-ocean-600/70 bg-ocean-900 p-5">
         {(!isMultiStep || isLastStep) && (
           <label className="mb-4 flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-300">
             <input
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="mt-1 h-4 w-4 shrink-0 accent-teal-500"
+              className="mt-1 h-4 w-4 shrink-0 accent-sand-300"
               required
             />
 
@@ -354,7 +354,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
                 href="/privacy"
                 target="_blank"
                 rel="noreferrer"
-                className="text-teal-300 underline underline-offset-2"
+                className="text-sand-300 underline underline-offset-2"
               >
                 Privacy Policy
               </a>{" "}
@@ -370,7 +370,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
               type="button"
               disabled={step === 0 || status === "loading"}
               onClick={goBack}
-              className="btn-ghost justify-center px-6 py-3 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+              className="btn-line !py-3"
             >
               Back
             </button>
@@ -382,7 +382,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
                 type="button"
                 disabled={status === "loading"}
                 onClick={goNext}
-                className="btn-primary justify-center px-6 py-3 text-base disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn-sand"
               >
                 Continue
               </button>
@@ -444,7 +444,7 @@ function Field({
       htmlFor={field.id}
       className="mb-3 block text-sm font-semibold leading-relaxed text-white"
     >
-      <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-teal-500/10 text-xs font-bold text-teal-300">
+      <span className="mr-2 inline-flex h-6 w-6 items-center justify-center bg-sand-300 font-mono text-xs font-bold text-ink">
         {index + 1}
       </span>
       {field.label}
@@ -453,7 +453,7 @@ function Field({
   );
 
   return (
-    <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-5 backdrop-blur-sm transition duration-200 hover:border-teal-400/20 hover:bg-white/[0.035]">
+    <div className="border border-ocean-600/70 bg-ocean-900 p-5 transition duration-200 hover:border-sand-300/60">
       {renderField()}
     </div>
   );
@@ -501,7 +501,7 @@ function Field({
         return (
           <fieldset>
             <legend className="mb-3 block text-sm font-semibold leading-relaxed text-white">
-              <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-teal-500/10 text-xs font-bold text-teal-300">
+              <span className="mr-2 inline-flex h-6 w-6 items-center justify-center bg-sand-300 font-mono text-xs font-bold text-ink">
                 {index + 1}
               </span>
               {field.label}
@@ -528,7 +528,7 @@ function Field({
                       required={field.required}
                       checked={checked}
                       onChange={() => onChange(option)}
-                      className="h-4 w-4 border-ocean-600 bg-ocean-800 text-teal-500 focus:ring-teal-500/30 focus:ring-offset-0"
+                      className="h-4 w-4 border-ocean-600 bg-ocean-800 text-sand-300 focus:ring-sand-300/30 focus:ring-offset-0"
                     />
                     <span className="text-sm text-slate-200">{option}</span>
                   </label>
@@ -542,7 +542,7 @@ function Field({
         return (
           <fieldset>
             <legend className="mb-3 block text-sm font-semibold leading-relaxed text-white">
-              <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-teal-500/10 text-xs font-bold text-teal-300">
+              <span className="mr-2 inline-flex h-6 w-6 items-center justify-center bg-sand-300 font-mono text-xs font-bold text-ink">
                 {index + 1}
               </span>
               {field.label}
@@ -569,7 +569,7 @@ function Field({
                       onChange={(e) =>
                         onCheckboxChange(option, e.target.checked)
                       }
-                      className="h-4 w-4 rounded border-ocean-600 bg-ocean-800 text-teal-500 focus:ring-teal-500/30 focus:ring-offset-0"
+                      className="h-4 w-4 rounded border-ocean-600 bg-ocean-800 text-sand-300 focus:ring-sand-300/30 focus:ring-offset-0"
                     />
                     <span className="text-sm text-slate-200">{option}</span>
                   </label>
@@ -611,7 +611,7 @@ function Field({
                 type="file"
                 required={field.required}
                 accept={acceptValue}
-                className="block w-full cursor-pointer rounded-lg text-sm text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-500 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-teal-600"
+                className="block w-full cursor-pointer rounded-lg text-sm text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-sand-300 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-ink hover:file:bg-sand-400"
                 onChange={(e) => onChange(e.target.files?.[0] ?? null)}
               />
 
@@ -661,7 +661,7 @@ function ResultCard({
   const isSuccess = type === "success";
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-10 text-center sm:p-14">
+    <div className="border-2 border-ink bg-ocean-800 p-10 text-center shadow-[8px_8px_0_0_#e8c48a] sm:p-14">
       <div
         className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full ${
           isSuccess ? "bg-teal-500/15" : "bg-amber-500/15"
@@ -669,7 +669,7 @@ function ResultCard({
       >
         {isSuccess ? (
           <svg
-            className="h-8 w-8 text-teal-400"
+            className="h-8 w-8 text-sand-300"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -698,7 +698,7 @@ function ResultCard({
         )}
       </div>
 
-      <h2 className="mb-3 font-display text-2xl font-bold text-white">
+      <h2 className="mb-3 font-display text-3xl text-white">
         {title}
       </h2>
 
@@ -708,7 +708,7 @@ function ResultCard({
 
       <a
         href="/opportunities"
-        className="btn-ghost mt-8 inline-flex px-6 py-3 text-sm"
+        className="btn-line mt-8"
       >
         View Other Opportunities
       </a>

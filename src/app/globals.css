@@ -132,6 +132,44 @@
            hover:bg-white/[0.03];
   }
 
+
+  /* Public-site buttons. Square-cut with a hard offset shadow, in step with the cards. */
+  .btn-sand {
+    @apply inline-flex items-center justify-center gap-2 border-2 border-sand-300
+           bg-sand-300 px-7 py-3.5 text-sm font-semibold text-ink
+           shadow-[4px_4px_0_0_rgba(232,196,138,0.28)]
+           transition-all duration-200
+           hover:-translate-x-0.5 hover:-translate-y-0.5
+           hover:shadow-[6px_6px_0_0_rgba(232,196,138,0.4)]
+           active:translate-x-0 active:translate-y-0 active:shadow-none
+           disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-ink {
+    @apply inline-flex items-center justify-center gap-2 border-2 border-ink
+           bg-ink px-7 py-3.5 text-sm font-semibold text-paper
+           shadow-[4px_4px_0_0_#e8c48a]
+           transition-all duration-200
+           hover:-translate-x-0.5 hover:-translate-y-0.5
+           hover:shadow-[6px_6px_0_0_#e8c48a]
+           active:translate-x-0 active:translate-y-0 active:shadow-none;
+  }
+
+  .btn-line {
+    @apply inline-flex items-center justify-center gap-2 border-2 border-paper/35
+           px-7 py-3.5 text-sm font-semibold text-paper
+           transition-colors duration-200
+           hover:border-sand-300 hover:text-sand-300
+           disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .btn-line-ink {
+    @apply inline-flex items-center justify-center gap-2 border-2 border-ink
+           px-7 py-3.5 text-sm font-semibold text-ink
+           transition-colors duration-200
+           hover:bg-ink hover:text-paper;
+  }
+
   /* Solid, clearly outlined surface (the old translucent glass looked washed out). */
   .glass-card {
     @apply rounded-xl border border-ocean-600/70 bg-ocean-800
@@ -342,6 +380,62 @@
 
 .policy-prose td p,
 .policy-prose th p { margin: 0; }
+
+
+/* Policy documents on the light paper background (public legal pages) */
+.policy-prose.policy-prose-paper {
+  color: rgb(11 37 64 / 0.88);
+  font-size: 1.0625rem;
+}
+
+.policy-prose-paper h1,
+.policy-prose-paper h2,
+.policy-prose-paper h3,
+.policy-prose-paper h4 {
+  color: #0b2540;
+  font-family: var(--font-display), serif;
+  font-weight: 400;
+}
+
+.policy-prose-paper h2 {
+  border-top: 2px solid #0b2540;
+  padding-top: 1.25rem;
+}
+
+.policy-prose-paper strong { color: #0b2540; }
+
+.policy-prose-paper a {
+  color: #0b2540;
+  text-decoration-color: #c99a4e;
+  text-decoration-thickness: 2px;
+}
+
+.policy-prose-paper a:hover { color: #7a5a1f; }
+
+.policy-prose-paper blockquote {
+  border-left-color: #e8c48a;
+  color: rgb(11 37 64 / 0.75);
+}
+
+.policy-prose-paper hr { border-top-color: rgb(11 37 64 / 0.25); }
+
+.policy-prose-paper .policy-table-wrap {
+  border: 2px solid #0b2540;
+  border-radius: 0;
+  background: #fff;
+}
+
+.policy-prose.policy-prose-paper th,
+.policy-prose.policy-prose-paper td {
+  border-bottom-color: rgb(11 37 64 / 0.18);
+}
+
+.policy-prose.policy-prose-paper th,
+.policy-prose.policy-prose-paper thead td,
+.policy-prose.policy-prose-paper table tr:first-child td {
+  background: #0b2540;
+  color: #f3efe6;
+}
 
 /* ───────── Seasonal theme: Christmas glow ─────────
    Everything below only applies while <body data-season="christmas"> or "new_year" is set,
