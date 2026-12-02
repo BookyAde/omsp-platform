@@ -66,6 +66,12 @@ export const ADMIN_NAV = [
   },
 
   {
+    label: "Seasonal Theme",
+    href: "/admin/seasonal",
+    icon: "Sparkles",
+  },
+
+  {
     label: "Team",
     href: "/admin/team",
     icon: "Users",

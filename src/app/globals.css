@@ -327,3 +327,172 @@
 
 .policy-prose td p,
 .policy-prose th p { margin: 0; }
+
+/* ───────── Seasonal theme: Christmas glow ─────────
+   Everything below only applies while <body data-season="christmas"> is set,
+   which the root layout does when the theme is active on public pages. */
+
+:root {
+  --season-gold: #f5c451;
+  --season-gold-soft: rgba(245, 196, 81, 0.35);
+}
+
+.season-lights {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 55;
+  height: 22px;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6px;
+  pointer-events: none;
+}
+
+.season-lights::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.season-bulb {
+  position: relative;
+  top: 3px;
+  width: 7px;
+  height: 11px;
+  border-radius: 50% 50% 55% 55%;
+  background: var(--bulb, var(--season-gold));
+  box-shadow: 0 0 10px 2px var(--bulb, var(--season-gold));
+  animation: season-twinkle 2.6s ease-in-out infinite;
+}
+
+.season-bulb:nth-child(4n + 1) { --bulb: #f5c451; animation-delay: 0s; }
+.season-bulb:nth-child(4n + 2) { --bulb: #f87171; animation-delay: 0.6s; }
+.season-bulb:nth-child(4n + 3) { --bulb: #5eead4; animation-delay: 1.2s; }
+.season-bulb:nth-child(4n + 4) { --bulb: #fde68a; animation-delay: 1.9s; }
+
+@media (max-width: 640px) {
+  .season-bulb:nth-child(even) { visibility: hidden; }
+}
+
+@keyframes season-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.season-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.season-greeting {
+  position: fixed;
+  top: 4.75rem;
+  left: 50%;
+  z-index: 45;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.55rem 0.55rem 0.55rem 1rem;
+  border: 1px solid rgba(245, 196, 81, 0.35);
+  border-radius: 9999px;
+  background: rgba(4, 21, 41, 0.9);
+  color: #fde68a;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  box-shadow: 0 0 28px rgba(245, 196, 81, 0.18);
+  backdrop-filter: blur(8px);
+}
+
+.season-greeting-close {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  color: #fde68a;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.season-greeting-close:hover { background: rgba(245, 196, 81, 0.18); }
+
+/* Warm glow on the public chrome */
+[data-season="christmas"] header {
+  box-shadow: 0 1px 28px rgba(245, 196, 81, 0.16);
+}
+
+[data-season="christmas"] .section-eyebrow {
+  color: var(--season-gold);
+}
+
+[data-season="christmas"] .btn-primary {
+  box-shadow: 0 0 22px var(--season-gold-soft);
+}
+
+[data-season="christmas"] .glass-card:hover {
+  box-shadow: 0 0 26px rgba(245, 196, 81, 0.12);
+}
+
+.hero-glow { display: none; }
+
+[data-season="christmas"] .hero-glow {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(420px 320px at 12% 18%, rgba(245, 196, 81, 0.2), transparent 70%),
+    radial-gradient(380px 300px at 88% 12%, rgba(248, 113, 113, 0.14), transparent 70%),
+    radial-gradient(520px 360px at 70% 85%, rgba(245, 196, 81, 0.12), transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .season-bulb { animation: none; }
+  .season-snow { display: none; }
+}
+
+/* ───────── Hero Ken Burns ───────── */
+.kenburns {
+  animation-duration: 12s;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  will-change: transform;
+}
+
+.kenburns-0 { animation-name: kenburns-in-left; }
+.kenburns-1 { animation-name: kenburns-in-right; }
+.kenburns-2 { animation-name: kenburns-in-up; }
+.kenburns-3 { animation-name: kenburns-out; }
+
+@keyframes kenburns-in-left {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to   { transform: scale(1.14) translate3d(-2%, -1%, 0); }
+}
+
+@keyframes kenburns-in-right {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to   { transform: scale(1.14) translate3d(2%, -1%, 0); }
+}
+
+@keyframes kenburns-in-up {
+  from { transform: scale(1.02) translate3d(0, 1%, 0); }
+  to   { transform: scale(1.14) translate3d(0, -2%, 0); }
+}
+
+@keyframes kenburns-out {
+  from { transform: scale(1.14) translate3d(1%, 0, 0); }
+  to   { transform: scale(1.02) translate3d(-1%, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kenburns { animation: none; }
+}
