@@ -23,6 +23,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [step, setStep] = useState(0);
+  const [consent, setConsent] = useState(false);
 
   const formMode: FormMode = form.form_mode ?? "single_page";
   const isMultiStep = formMode === "multi_step";
@@ -161,6 +162,14 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
 
     if (!validateFields(form.form_fields)) return;
 
+    if (!consent) {
+      setErrorMsg(
+        "Please confirm that you have read the Privacy Policy before submitting."
+      );
+      setStatus("error");
+      return;
+    }
+
     setStatus("loading");
     setErrorMsg("");
 
@@ -207,7 +216,11 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
       const res = await fetch("/api/submissions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ form_id: form.id, values: serializedValues }),
+        body: JSON.stringify({
+          form_id: form.id,
+          values: serializedValues,
+          consent: true,
+        }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -325,6 +338,32 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
       )}
 
       <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-5">
+        {(!isMultiStep || isLastStep) && (
+          <label className="mb-4 flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-300">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="mt-1 h-4 w-4 shrink-0 accent-teal-500"
+              required
+            />
+
+            <span>
+              I have read the{" "}
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noreferrer"
+                className="text-teal-300 underline underline-offset-2"
+              >
+                Privacy Policy
+              </a>{" "}
+              and I consent to OMSP storing and reviewing my response for
+              membership and opportunity-related purposes.
+            </span>
+          </label>
+        )}
+
         {isMultiStep ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <button
@@ -353,10 +392,6 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
           <SubmitButton status={status} fullWidth />
         )}
 
-        <p className="mt-3 text-center text-xs leading-relaxed text-slate-500">
-          By submitting this form, you agree that OMSP may store and review your
-          response for membership and opportunity-related purposes.
-        </p>
       </div>
     </form>
   );

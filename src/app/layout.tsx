@@ -16,6 +16,7 @@ import {
 
 import { ToastProvider } from "@/components/ui/Toast";
 import PublicActivityTracker from "@/components/monitoring/PublicActivityTracker";
+import CookieBanner from "@/components/layout/CookieBanner";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -75,6 +76,8 @@ export default function RootLayout({
           </Suspense>
 
           {children}
+
+          <CookieBanner />
         </ToastProvider>
       </body>
     </html>

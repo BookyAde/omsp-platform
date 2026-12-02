@@ -4,6 +4,7 @@ import { requireAdmin, badRequest, serverError } from "@/lib/server-utils";
 import { sendEmail } from "@/lib/email";
 import { buildEmailTemplate } from "@/lib/email-template";
 import { TEAM_EMAIL } from "@/lib/emails";
+import { getPublishedPrivacyPolicyId } from "@/lib/policies";
 
 // Helper to get country from IP using ipapi.co (free, 1000 req/day)
 // Helper to get country from IP using ip-api.com (free, 45 req/min)
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
     return badRequest("Invalid JSON body.");
   }
 
-  const { form_id, values } = body as any;
+  const { form_id, values, consent } = body as any;
 
   if (!form_id || typeof form_id !== "string") {
     return badRequest("form_id is required.");
@@ -87,6 +88,16 @@ export async function POST(req: NextRequest) {
 
   if (!values || typeof values !== "object" || Array.isArray(values)) {
     return badRequest("values must be an object.");
+  }
+
+  if (consent !== true) {
+    return NextResponse.json(
+      {
+        message:
+          "Please confirm that you have read the Privacy Policy before submitting.",
+      },
+      { status: 422 }
+    );
   }
 
   const admin = createAdminClient();
@@ -186,6 +197,7 @@ export async function POST(req: NextRequest) {
   const ip = forwarded ? forwarded.split(",")[0].trim() : null;
   const country = await getCountryFromIP(ip);
   const initialStatus = form.requires_review ? "pending" : "approved";
+  const consentPolicyId = await getPublishedPrivacyPolicyId();
 
   const { data: submission, error: subErr } = await admin
     .from("form_submissions")
@@ -194,6 +206,8 @@ export async function POST(req: NextRequest) {
       ip_address: ip,
       status: initialStatus,
       country,                     // <-- store country
+      consent_policy_id: consentPolicyId,
+      consented_at: now,
     })
     .select()
     .single();

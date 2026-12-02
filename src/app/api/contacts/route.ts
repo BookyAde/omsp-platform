@@ -4,6 +4,7 @@ import { contactSchema } from "@/lib/validations";
 import { sendEmail } from "@/lib/email";
 import { buildEmailTemplate } from "@/lib/email-template";
 import { SUPPORT_EMAIL } from "@/lib/emails";
+import { getPublishedPrivacyPolicyId } from "@/lib/policies";
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,9 +20,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (body?.consent !== true) {
+      return NextResponse.json(
+        { error: "Please confirm that you have read the Privacy Policy." },
+        { status: 400 }
+      );
+    }
+
     const supabase = createAdminClient();
+    const consentPolicyId = await getPublishedPrivacyPolicyId();
 
     const { error } = await supabase.from("contacts").insert({
+      consent_policy_id: consentPolicyId,
+      consented_at: new Date().toISOString(),
       name: parsed.data.name,
       email: parsed.data.email,
       subject: parsed.data.subject,
