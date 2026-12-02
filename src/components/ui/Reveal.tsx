@@ -1,7 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import type { ReactNode } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
+import { useRef, type ReactNode } from "react";
 
 type RevealVariant = "rise" | "wipe" | "from-left" | "from-right";
 
@@ -44,22 +44,30 @@ export default function Reveal({
   as = "div",
 }: RevealProps) {
   const reduce = useReducedMotion();
-  const Component = motion[as];
+  const ref = useRef<HTMLElement | null>(null);
+  // Watch the plain wrapper, never the animated child. A fully clipped or
+  // transformed element can report zero visible area and never trigger.
+  const inView = useInView(ref, { once: true, margin: "0px 0px -70px 0px" });
+
+  const Outer = as as "div";
 
   if (reduce) {
-    const Plain = as;
-    return <Plain className={className}>{children}</Plain>;
+    return <Outer className={className}>{children}</Outer>;
   }
 
   return (
-    <Component
+    <Outer
+      ref={ref as React.RefObject<HTMLDivElement>}
       className={className}
-      initial={HIDDEN[variant]}
-      whileInView={SHOWN[variant]}
-      viewport={{ once: true, margin: "-70px" }}
-      transition={{ duration: 0.85, ease: EASE, delay }}
     >
-      {children}
-    </Component>
+      <motion.div
+        className="h-full"
+        initial={HIDDEN[variant]}
+        animate={inView ? SHOWN[variant] : HIDDEN[variant]}
+        transition={{ duration: 0.85, ease: EASE, delay }}
+      >
+        {children}
+      </motion.div>
+    </Outer>
   );
 }
