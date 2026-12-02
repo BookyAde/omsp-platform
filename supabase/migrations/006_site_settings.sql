@@ -23,12 +23,21 @@ INSERT INTO site_settings (key, value)
 VALUES (
   'seasonal_theme',
   '{
-    "theme": "christmas",
     "mode": "auto",
-    "start_date": "12-01",
-    "end_date": "01-05",
+    "forced_theme": "christmas",
     "intensity": "festive",
-    "greeting": "Merry Christmas and a joyful new year from all of us at OMSP."
+    "themes": {
+      "christmas": {
+        "start_date": "12-01",
+        "end_date": "12-30",
+        "greeting": "Merry Christmas and a joyful new year from all of us at OMSP."
+      },
+      "new_year": {
+        "start_date": "12-31",
+        "end_date": "01-10",
+        "greeting": "Happy New Year from all of us at OMSP. Here is to a year of ocean science and community."
+      }
+    }
   }'::jsonb
 )
 ON CONFLICT (key) DO NOTHING;

@@ -15,12 +15,20 @@ import {
 } from "@/lib/seasonal";
 import { SEASONAL_CACHE_TAG } from "@/lib/seasonal-server";
 
-const seasonalSchema = z.object({
-  mode: z.enum(["off", "auto", "on"]),
+const windowSchema = z.object({
   start_date: z.string().refine(isMonthDay, "Use a valid start date."),
   end_date: z.string().refine(isMonthDay, "Use a valid end date."),
+  greeting: z.string().trim().max(140, "Keep each greeting under 140 characters."),
+});
+
+const seasonalSchema = z.object({
+  mode: z.enum(["off", "auto", "on"]),
+  forced_theme: z.enum(["christmas", "new_year"]),
   intensity: z.enum(["subtle", "festive"]),
-  greeting: z.string().trim().max(140, "Keep the greeting under 140 characters."),
+  themes: z.object({
+    christmas: windowSchema,
+    new_year: windowSchema,
+  }),
 });
 
 export async function GET() {
@@ -61,7 +69,7 @@ export async function PUT(req: NextRequest) {
   const user = await getAuthUser();
   const admin = createAdminClient();
 
-  const value = { theme: "christmas", ...parsed.data };
+  const value = parsed.data;
 
   const { error } = await admin.from("site_settings").upsert({
     key: SEASONAL_SETTINGS_KEY,

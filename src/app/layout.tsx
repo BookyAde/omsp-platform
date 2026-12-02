@@ -80,7 +80,7 @@ export default async function RootLayout({
     >
       <body
         className="bg-ocean-950 text-white font-body antialiased"
-        data-season={season.active ? seasonal.theme : undefined}
+        data-season={season.theme ?? undefined}
         data-season-intensity={season.active ? seasonal.intensity : undefined}
       >
         <ToastProvider>
@@ -90,7 +90,13 @@ export default async function RootLayout({
 
           {children}
 
-          {season.active && <SeasonalDecor intensity={seasonal.intensity} greeting={seasonal.greeting} />}
+          {season.active && season.theme && (
+            <SeasonalDecor
+              theme={season.theme}
+              intensity={seasonal.intensity}
+              greeting={seasonal.themes[season.theme].greeting}
+            />
+          )}
 
           <CookieBanner />
         </ToastProvider>

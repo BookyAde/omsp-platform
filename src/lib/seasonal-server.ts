@@ -8,7 +8,6 @@
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase";
 import {
-  DEFAULT_SEASONAL_SETTINGS,
   SEASONAL_SETTINGS_KEY,
   normalizeSeasonalSettings,
   type SeasonalSettings,
@@ -27,15 +26,16 @@ async function readSeasonalSettings(): Promise<SeasonalSettings> {
       .maybeSingle();
 
     if (error) {
+      // Most likely the settings table is not created yet. Use the default
+      // schedule so the seasonal theme still runs on its own dates.
       console.error("Seasonal settings read failed:", error.message);
-      return { ...DEFAULT_SEASONAL_SETTINGS, mode: "off" };
+      return normalizeSeasonalSettings(null);
     }
 
     return normalizeSeasonalSettings(data?.value);
   } catch (err) {
     console.error("Seasonal settings read failed:", err);
-    // If settings cannot be read, fail quiet rather than break the site.
-    return { ...DEFAULT_SEASONAL_SETTINGS, mode: "off" };
+    return normalizeSeasonalSettings(null);
   }
 }
 

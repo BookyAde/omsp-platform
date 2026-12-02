@@ -329,7 +329,7 @@
 .policy-prose th p { margin: 0; }
 
 /* ───────── Seasonal theme: Christmas glow ─────────
-   Everything below only applies while <body data-season="christmas"> is set,
+   Everything below only applies while <body data-season="christmas"> or "new_year" is set,
    which the root layout does when the theme is active on public pages. */
 
 :root {
@@ -426,25 +426,43 @@
 .season-greeting-close:hover { background: rgba(245, 196, 81, 0.18); }
 
 /* Warm glow on the public chrome */
-[data-season="christmas"] header {
+[data-season] header {
   box-shadow: 0 1px 28px rgba(245, 196, 81, 0.16);
 }
 
-[data-season="christmas"] .section-eyebrow {
+[data-season] .section-eyebrow {
   color: var(--season-gold);
 }
 
-[data-season="christmas"] .btn-primary {
+[data-season] .btn-primary {
   box-shadow: 0 0 22px var(--season-gold-soft);
 }
 
-[data-season="christmas"] .glass-card:hover {
+[data-season] .glass-card:hover {
   box-shadow: 0 0 26px rgba(245, 196, 81, 0.12);
+}
+
+/* New Year: champagne gold and silver on midnight blue. */
+[data-season="new_year"] {
+  --season-gold: #ecd9a0;
+  --season-gold-soft: rgba(236, 217, 160, 0.32);
+}
+
+[data-season="new_year"] .season-bulb:nth-child(4n + 1) { --bulb: #f5c451; }
+[data-season="new_year"] .season-bulb:nth-child(4n + 2) { --bulb: #e5e7eb; }
+[data-season="new_year"] .season-bulb:nth-child(4n + 3) { --bulb: #a5b4fc; }
+[data-season="new_year"] .season-bulb:nth-child(4n + 4) { --bulb: #fde68a; }
+
+body[data-season="new_year"] .hero-glow {
+  background:
+    radial-gradient(420px 320px at 14% 16%, rgba(236, 217, 160, 0.2), transparent 70%),
+    radial-gradient(380px 300px at 86% 14%, rgba(165, 180, 252, 0.18), transparent 70%),
+    radial-gradient(520px 360px at 66% 86%, rgba(245, 196, 81, 0.12), transparent 70%);
 }
 
 .hero-glow { display: none; }
 
-[data-season="christmas"] .hero-glow {
+[data-season] .hero-glow {
   display: block;
   position: absolute;
   inset: 0;

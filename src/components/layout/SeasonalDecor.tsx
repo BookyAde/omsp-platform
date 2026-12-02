@@ -2,9 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { SeasonalIntensity } from "@/lib/seasonal";
+import type { SeasonalIntensity, SeasonalThemeId } from "@/lib/seasonal";
 
 type SeasonalDecorProps = {
+  theme: SeasonalThemeId;
   intensity: SeasonalIntensity;
   greeting: string;
 };
@@ -115,7 +116,115 @@ function Snow() {
   return <canvas ref={canvasRef} className="season-snow" aria-hidden="true" />;
 }
 
-export default function SeasonalDecor({ intensity, greeting }: SeasonalDecorProps) {
+type Piece = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  speed: number;
+  sway: number;
+  phase: number;
+  spin: number;
+  angle: number;
+  color: string;
+};
+
+const CONFETTI_COLORS = ["#f5c451", "#fde68a", "#e5e7eb", "#a5b4fc", "#ffffff"];
+
+/** Slow golden and silver confetti for the New Year theme. */
+function Confetti() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+
+    if (!canvas || !ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let frame = 0;
+    let pieces: Piece[] = [];
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      width = window.innerWidth;
+      height = window.innerHeight;
+
+      canvas!.width = width * dpr;
+      canvas!.height = height * dpr;
+      canvas!.style.width = `${width}px`;
+      canvas!.style.height = `${height}px`;
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const count = width < 640 ? 22 : 48;
+
+      pieces = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        w: 4 + Math.random() * 5,
+        h: 7 + Math.random() * 7,
+        speed: 0.35 + Math.random() * 0.8,
+        sway: 0.3 + Math.random() * 0.8,
+        phase: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.05,
+        angle: Math.random() * Math.PI,
+        color:
+          CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+      }));
+    }
+
+    function draw(time: number) {
+      ctx!.clearRect(0, 0, width, height);
+
+      for (const piece of pieces) {
+        piece.y += piece.speed;
+        piece.x += Math.sin(time / 1400 + piece.phase) * piece.sway;
+        piece.angle += piece.spin;
+
+        if (piece.y > height + 12) {
+          piece.y = -12;
+          piece.x = Math.random() * width;
+        }
+
+        ctx!.save();
+        ctx!.translate(piece.x, piece.y);
+        ctx!.rotate(piece.angle);
+        ctx!.fillStyle = piece.color;
+        ctx!.globalAlpha = 0.85;
+        ctx!.fillRect(-piece.w / 2, -piece.h / 2, piece.w, piece.h);
+        ctx!.restore();
+      }
+
+      frame = requestAnimationFrame(draw);
+    }
+
+    function onVisibility() {
+      cancelAnimationFrame(frame);
+
+      if (!document.hidden) frame = requestAnimationFrame(draw);
+    }
+
+    resize();
+    frame = requestAnimationFrame(draw);
+
+    window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="season-snow" aria-hidden="true" />;
+}
+
+export default function SeasonalDecor({ theme, intensity, greeting }: SeasonalDecorProps) {
   const pathname = usePathname();
   const isAdmin = pathname.startsWith("/admin");
   const [greetingOpen, setGreetingOpen] = useState(false);
@@ -126,21 +235,21 @@ export default function SeasonalDecor({ intensity, greeting }: SeasonalDecorProp
       delete document.body.dataset.season;
       delete document.body.dataset.seasonIntensity;
     } else {
-      document.body.dataset.season = "christmas";
+      document.body.dataset.season = theme;
       document.body.dataset.seasonIntensity = intensity;
     }
-  }, [isAdmin, intensity]);
+  }, [isAdmin, intensity, theme]);
 
   useEffect(() => {
     try {
       setGreetingOpen(
         Boolean(greeting) &&
-          window.sessionStorage.getItem(GREETING_DISMISSED_KEY) !== "1"
+          window.sessionStorage.getItem(`${GREETING_DISMISSED_KEY}_${theme}`) !== "1"
       );
     } catch {
       setGreetingOpen(Boolean(greeting));
     }
-  }, [greeting]);
+  }, [greeting, theme]);
 
   if (isAdmin) return null;
 
@@ -148,7 +257,7 @@ export default function SeasonalDecor({ intensity, greeting }: SeasonalDecorProp
     setGreetingOpen(false);
 
     try {
-      window.sessionStorage.setItem(GREETING_DISMISSED_KEY, "1");
+      window.sessionStorage.setItem(`${GREETING_DISMISSED_KEY}_${theme}`, "1");
     } catch {
       // Not critical if storage is unavailable.
     }
@@ -158,7 +267,8 @@ export default function SeasonalDecor({ intensity, greeting }: SeasonalDecorProp
     <>
       <StringLights />
 
-      {intensity === "festive" && <Snow />}
+      {intensity === "festive" &&
+        (theme === "new_year" ? <Confetti /> : <Snow />)}
 
       {greetingOpen && (
         <div className="season-greeting" role="status">

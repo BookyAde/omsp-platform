@@ -3,10 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_SEASONAL_SETTINGS,
+  THEME_LABELS,
+  THEME_ORDER,
   resolveSeasonalState,
+  windowsOverlap,
   type SeasonalIntensity,
   type SeasonalMode,
   type SeasonalSettings,
+  type SeasonalThemeId,
+  type ThemeWindow,
 } from "@/lib/seasonal";
 
 const MONTHS = [
@@ -31,12 +36,12 @@ const MODES: { value: SeasonalMode; title: string; text: string }[] = [
   {
     value: "auto",
     title: "Auto",
-    text: "Turns on and off by itself between the dates below (Lagos time).",
+    text: "Each theme turns on and off by itself on its own dates (Lagos time).",
   },
   {
     value: "on",
     title: "On",
-    text: "Always on until you change it.",
+    text: "Keep one theme showing until you change it.",
   },
   {
     value: "off",
@@ -50,12 +55,12 @@ const INTENSITIES: { value: SeasonalIntensity; title: string; text: string }[] =
     {
       value: "subtle",
       title: "Subtle",
-      text: "Warm gold glow, string lights and the greeting.",
+      text: "Warm glow, string lights and the greeting.",
     },
     {
       value: "festive",
       title: "Festive",
-      text: "Everything in Subtle, plus gentle falling snow.",
+      text: "Everything in Subtle, plus falling snow (Christmas) or confetti (New Year).",
     },
   ];
 
@@ -136,18 +141,39 @@ export default function AdminSeasonalPage() {
 
   const state = useMemo(() => resolveSeasonalState(settings), [settings]);
 
-  const statusText = {
-    forced_on: "On, because you set it to On.",
-    forced_off: "Off, because you set it to Off.",
-    in_window: "On, because today falls inside your Auto dates.",
-    outside_window: "Off, because today is outside your Auto dates.",
-  }[state.reason];
+  const overlap = useMemo(
+    () => windowsOverlap(settings.themes.christmas, settings.themes.new_year),
+    [settings.themes]
+  );
+
+  const statusText = (() => {
+    const name = state.theme ? THEME_LABELS[state.theme] : "";
+
+    switch (state.reason) {
+      case "forced_on":
+        return `${name} is on, because you set it to On.`;
+      case "forced_off":
+        return "Off, because you set it to Off.";
+      case "in_window":
+        return `${name} is on, because today falls inside its dates.`;
+      default:
+        return "Off, because today is outside every theme's dates.";
+    }
+  })();
 
   function update<K extends keyof SeasonalSettings>(
     key: K,
     value: SeasonalSettings[K]
   ) {
     setSettings((prev) => ({ ...prev, [key]: value }));
+    setNotice("");
+  }
+
+  function updateTheme(id: SeasonalThemeId, patch: Partial<ThemeWindow>) {
+    setSettings((prev) => ({
+      ...prev,
+      themes: { ...prev.themes, [id]: { ...prev.themes[id], ...patch } },
+    }));
     setNotice("");
   }
 
@@ -161,13 +187,7 @@ export default function AdminSeasonalPage() {
       const res = await fetch("/api/site-settings/seasonal", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: settings.mode,
-          start_date: settings.start_date,
-          end_date: settings.end_date,
-          intensity: settings.intensity,
-          greeting: settings.greeting,
-        }),
+        body: JSON.stringify(settings),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -192,8 +212,8 @@ export default function AdminSeasonalPage() {
         </h2>
 
         <p className="text-slate-400 text-sm mt-1">
-          Add the Christmas glow to the public website. Let it run on its own
-          between two dates, or switch it on and off yourself.
+          Christmas runs through December and the New Year theme takes over
+          after it. Let them follow their dates, or switch one on yourself.
         </p>
       </div>
 
@@ -234,23 +254,85 @@ export default function AdminSeasonalPage() {
                 ))}
               </div>
 
-              <div
-                className={`grid grid-cols-1 sm:grid-cols-2 gap-5 ${
-                  settings.mode === "auto" ? "" : "opacity-50"
+              {settings.mode === "on" && (
+                <div>
+                  <label
+                    htmlFor="forced-theme"
+                    className="block text-sm font-medium text-slate-300"
+                  >
+                    Theme to keep on
+                  </label>
+
+                  <select
+                    id="forced-theme"
+                    className={selectClass}
+                    value={settings.forced_theme}
+                    onChange={(e) =>
+                      update("forced_theme", e.target.value as SeasonalThemeId)
+                    }
+                  >
+                    {THEME_ORDER.map((id) => (
+                      <option key={id} value={id}>
+                        {THEME_LABELS[id]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </section>
+
+            {THEME_ORDER.map((id) => (
+              <section
+                key={id}
+                className={`rounded-2xl border border-ocean-700/50 bg-ocean-900/60 p-6 space-y-5 ${
+                  settings.mode === "auto" ? "" : "opacity-60"
                 }`}
               >
-                <DateSelect
-                  label="Starts"
-                  value={settings.start_date}
-                  onChange={(v) => update("start_date", v)}
-                />
-                <DateSelect
-                  label="Ends (inclusive)"
-                  value={settings.end_date}
-                  onChange={(v) => update("end_date", v)}
-                />
-              </div>
-            </section>
+                <h3 className="font-display text-lg font-semibold text-white">
+                  {THEME_LABELS[id]}
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <DateSelect
+                    label="Starts"
+                    value={settings.themes[id].start_date}
+                    onChange={(v) => updateTheme(id, { start_date: v })}
+                  />
+                  <DateSelect
+                    label="Ends (inclusive)"
+                    value={settings.themes[id].end_date}
+                    onChange={(v) => updateTheme(id, { end_date: v })}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`greeting-${id}`}
+                    className="block text-sm font-medium text-slate-300"
+                  >
+                    Greeting message
+                  </label>
+
+                  <input
+                    id={`greeting-${id}`}
+                    className="mt-2 w-full rounded-xl border border-ocean-700 bg-ocean-950/70 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-teal-400/70"
+                    value={settings.themes[id].greeting}
+                    maxLength={140}
+                    onChange={(e) =>
+                      updateTheme(id, { greeting: e.target.value })
+                    }
+                    placeholder="Leave empty to hide the greeting"
+                  />
+                </div>
+              </section>
+            ))}
+
+            {overlap && settings.mode === "auto" && (
+              <p className="rounded-xl border border-yellow-400/30 bg-yellow-400/10 px-4 py-3 text-sm text-yellow-200">
+                The Christmas and New Year dates overlap. On the overlapping
+                days Christmas will show.
+              </p>
+            )}
 
             <section className="rounded-2xl border border-ocean-700/50 bg-ocean-900/60 p-6 space-y-4">
               <h3 className="font-display text-lg font-semibold text-white">
@@ -282,24 +364,6 @@ export default function AdminSeasonalPage() {
                     </span>
                   </label>
                 ))}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="greeting"
-                  className="block text-sm font-medium text-slate-300"
-                >
-                  Greeting message
-                </label>
-
-                <input
-                  id="greeting"
-                  className="mt-2 w-full rounded-xl border border-ocean-700 bg-ocean-950/70 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-teal-400/70"
-                  value={settings.greeting}
-                  maxLength={140}
-                  onChange={(e) => update("greeting", e.target.value)}
-                  placeholder="Leave empty to hide the greeting"
-                />
               </div>
             </section>
           </div>
