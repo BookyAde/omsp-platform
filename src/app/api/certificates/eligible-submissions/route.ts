@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase";
+import { createAdminClient } from "@/lib/supabase";
+import { requireAdmin } from "@/lib/server-utils";
 
 export const dynamic = "force-dynamic";
 function pickValue(values: any[], keywords: string[]) {
@@ -12,6 +13,9 @@ function pickValue(values: any[], keywords: string[]) {
 }
 
 export async function GET(request: NextRequest) {
+  const authError = await requireAdmin();
+  if (authError) return authError;
+
   try {
     const { searchParams } = new URL(request.url);
     const formId = searchParams.get("form_id");
@@ -20,7 +24,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "form_id is required" }, { status: 400 });
     }
 
-    const supabase = await createServerSupabaseClient();
+    const supabase = createAdminClient();
 
     const { data: submissions, error } = await supabase
       .from("form_submissions")

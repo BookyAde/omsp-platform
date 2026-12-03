@@ -1,4 +1,4 @@
-import { createServerSupabaseClient } from "@/lib/supabase";
+import { createAdminClient } from "@/lib/supabase";
 import Link from "next/link";
 
 type PageProps = {
@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 export default async function CertificateVerificationPage({
   params,
 }: PageProps) {
-  const supabase = await createServerSupabaseClient();
+  // Server side with a narrow column list, so the table itself never has to be public.
+  const supabase = createAdminClient();
 
   const certificateId = decodeURIComponent(params.certificateId);
 

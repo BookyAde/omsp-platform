@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase";
+import { createAdminClient } from "@/lib/supabase";
+import { requireAdmin } from "@/lib/server-utils";
 import { sendEmail } from "@/lib/email";
 import { buildCertificateEmailContent } from "@/lib/email-template";
 
@@ -9,8 +10,11 @@ export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const authError = await requireAdmin();
+  if (authError) return authError;
+
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = createAdminClient();
 
     const { data: certificate, error } = await supabase
       .from("certificates")

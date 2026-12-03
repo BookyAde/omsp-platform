@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import QRCode from "qrcode";
-import { createServerSupabaseClient } from "@/lib/supabase";
+import { randomBytes } from "crypto";
+import { createAdminClient } from "@/lib/supabase";
+import { requireAdmin } from "@/lib/server-utils";
 import {
   buildCertificatePDFInput,
   generateCertificatePDFBlob,
@@ -17,13 +19,16 @@ function getSiteUrl() {
 
 function generateCertificateId() {
   const year = new Date().getFullYear();
-  const random = Math.random().toString(36).toUpperCase().slice(2, 8);
+  const random = randomBytes(5).toString("hex").toUpperCase().slice(0, 8);
   return `OMSP-CERT-${year}-${random}`;
 }
 
 export async function GET() {
+  const authError = await requireAdmin();
+  if (authError) return authError;
+
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = createAdminClient();
 
     const { data, error } = await supabase
       .from("certificates")
@@ -44,8 +49,11 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const authError = await requireAdmin();
+  if (authError) return authError;
+
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = createAdminClient();
     const body = await request.json();
 
     const certificateId = body.certificate_id || generateCertificateId();

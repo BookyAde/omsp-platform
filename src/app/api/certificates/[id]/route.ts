@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { createServerSupabaseClient } from "@/lib/supabase";
+import { createAdminClient } from "@/lib/supabase";
+import { requireAdmin } from "@/lib/server-utils";
 
 type RouteContext = {
   params: {
@@ -9,8 +10,11 @@ type RouteContext = {
 };
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
+  const authError = await requireAdmin();
+  if (authError) return authError;
+
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = createAdminClient();
 
     const { data, error } = await supabase
       .from("certificates")
@@ -30,13 +34,38 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
+  const authError = await requireAdmin();
+  if (authError) return authError;
+
   try {
     const body = await request.json();
-    const supabase = await createServerSupabaseClient();
+    const supabase = createAdminClient();
+
+    // Only these fields may be changed. Never let the request choose columns.
+    const allowed = [
+      "status",
+      "recipient_name",
+      "recipient_email",
+      "certificate_title",
+      "programme_title",
+      "expiry_date",
+    ];
+    const updates: Record<string, unknown> = {};
+
+    for (const key of allowed) {
+      if (key in body) updates[key] = body[key];
+    }
+
+    if (
+      "status" in updates &&
+      !["valid", "revoked", "expired"].includes(String(updates.status))
+    ) {
+      return NextResponse.json({ error: "Invalid status." }, { status: 400 });
+    }
 
     const { data, error } = await supabase
       .from("certificates")
-      .update(body)
+      .update(updates)
       .eq("id", params.id)
       .select()
       .single();
@@ -53,8 +82,11 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
+  const authError = await requireAdmin();
+  if (authError) return authError;
+
   try {
-    const supabase = await createServerSupabaseClient();
+    const supabase = createAdminClient();
 
     const { error } = await supabase
       .from("certificates")
