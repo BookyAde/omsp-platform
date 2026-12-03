@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase";
-import { requireAdmin, badRequest, serverError } from "@/lib/server-utils";
+import {
+  requireAdmin,
+  badRequest,
+  serverError,
+  validationMessage,
+} from "@/lib/server-utils";
 import { formSchema } from "@/lib/validations";
 
 export async function GET() {
@@ -41,7 +46,7 @@ export async function POST(req: NextRequest) {
   const parsed = formSchema.safeParse(body);
 
   if (!parsed.success) {
-    return badRequest("Validation failed.", parsed.error.flatten());
+    return badRequest(validationMessage(parsed.error), parsed.error.flatten());
   }
 
   const { fields = [], ...formData } = parsed.data;

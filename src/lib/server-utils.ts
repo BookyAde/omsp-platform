@@ -68,6 +68,25 @@ export function badRequest(message: string, details?: unknown) {
   );
 }
 
+/**
+ * Turns a failed zod parse into one readable sentence, for example
+ * "Field 3: Field label is required", so admins can see what to fix.
+ */
+export function validationMessage(error: {
+  issues: { path: (string | number)[]; message: string }[];
+}) {
+  const issue = error.issues[0];
+  if (!issue) return "Validation failed.";
+
+  const [root, index, ...rest] = issue.path;
+  const where =
+    root === "fields" && typeof index === "number"
+      ? `Field ${index + 1}${rest.length ? ` (${rest.join(" ")})` : ""}`
+      : issue.path.join(" ");
+
+  return where ? `${where}: ${issue.message}` : issue.message;
+}
+
 export function notFound(message = "Not found") {
   return NextResponse.json({ error: message }, { status: 404 });
 }

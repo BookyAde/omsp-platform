@@ -4,6 +4,7 @@ import {
   requireAdmin,
   badRequest,
   serverError,
+  validationMessage,
   notFound as notFoundResponse,
 } from "@/lib/server-utils";
 import { formSchema } from "@/lib/validations";
@@ -63,7 +64,7 @@ export async function PATCH(
   const parsed = formSchema.safeParse(body);
 
   if (!parsed.success) {
-    return badRequest("Validation failed.", parsed.error.flatten());
+    return badRequest(validationMessage(parsed.error), parsed.error.flatten());
   }
 
   const { fields: incomingFields = [], ...formData } = parsed.data;
