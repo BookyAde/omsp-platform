@@ -4,6 +4,7 @@ import { ADMIN_VERSION, ADMIN_VERSION_NOTE } from "@/lib/admin-version";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Logo from "./Logo";
+import { useAdminKit } from "@/components/admin/AdminKit";
 import Icon, { type IconName } from "@/components/admin/Icon";
 import { createBrowserClient } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -55,8 +56,15 @@ const GROUPS: { title: string; items: Item[] }[] = [
 export default function AdminSidebar({ open = false, onClose, user, counts }: AdminSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { confirm } = useAdminKit();
 
   async function signOut() {
+    const ok = await confirm({
+      title: "Sign out of OMSP Admin?",
+      message: "You will need to sign in again to get back in.",
+      confirmLabel: "Sign out",
+    });
+    if (!ok) return;
     await createBrowserClient().auth.signOut();
     router.push("/admin/login");
   }
