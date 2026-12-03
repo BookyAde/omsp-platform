@@ -10,6 +10,7 @@ export async function GET() {
 
   const now = new Date().toISOString();
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+  const prevMonthStart = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toISOString();
   const last30Days = new Date();
   last30Days.setDate(last30Days.getDate() - 30); // 30‑day trend
 
@@ -28,6 +29,15 @@ export async function GET() {
     submissionsByFormRes,
     pendingRes,
     closingRes,
+    approvedRes,
+    rejectedRes,
+    lastMonthRes,
+    certTotalRes,
+    certMonthRes,
+    upcomingEventsRes,
+    reviewQueueRes,
+    openFormsRes,
+    userRes,
   ] = await Promise.all([
     supabase.from("forms").select("status", { count: "exact" }),
     supabase.from("form_submissions").select("submitted_at", { count: "exact" }),
@@ -49,6 +59,34 @@ export async function GET() {
       .lte("deadline", new Date(Date.now() + 7 * 86400000).toISOString())
       .order("deadline", { ascending: true })
       .limit(5),
+    supabase.from("form_submissions").select("id", { count: "exact", head: true }).eq("status", "approved"),
+    supabase.from("form_submissions").select("id", { count: "exact", head: true }).eq("status", "rejected"),
+    supabase
+      .from("form_submissions")
+      .select("id", { count: "exact", head: true })
+      .gte("submitted_at", prevMonthStart)
+      .lt("submitted_at", monthStart),
+    supabase.from("certificates").select("id", { count: "exact", head: true }),
+    supabase.from("certificates").select("id", { count: "exact", head: true }).gte("created_at", monthStart),
+    supabase
+      .from("events")
+      .select("id, title, event_date, location_type")
+      .gte("event_date", now)
+      .order("event_date", { ascending: true })
+      .limit(4),
+    supabase
+      .from("form_submissions")
+      .select("id, submitted_at, form:forms(title)")
+      .eq("status", "pending")
+      .order("submitted_at", { ascending: true })
+      .limit(5),
+    supabase
+      .from("forms")
+      .select("id, title, deadline, max_responses")
+      .eq("status", "published")
+      .order("deadline", { ascending: true, nullsFirst: false })
+      .limit(5),
+    supabase.auth.getUser(),
   ]);
 
   // Stats
@@ -119,6 +157,46 @@ export async function GET() {
     })),
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 8);
 
+  const submissionCountByTitle = new Map<string, number>();
+  Object.entries(formCounts).forEach(([id, v]) => submissionCountByTitle.set(id, v.count));
+
+  let adminName: string | null = null;
+  const authUser = userRes.data?.user;
+  if (authUser) {
+    const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", authUser.id).single();
+    adminName = profile?.full_name ?? null;
+  }
+
+  const workspace = {
+    admin_name: adminName,
+    submissions_last_month: lastMonthRes.count ?? 0,
+    certificates_total: certTotalRes.count ?? 0,
+    certificates_this_month: certMonthRes.count ?? 0,
+    status_counts: {
+      pending: pendingRes.count ?? 0,
+      approved: approvedRes.count ?? 0,
+      rejected: rejectedRes.count ?? 0,
+    },
+    upcoming_events: (upcomingEventsRes.data ?? []).map((e: any) => ({
+      id: e.id,
+      title: e.title,
+      event_date: e.event_date,
+      location_type: e.location_type,
+    })),
+    review_queue: (reviewQueueRes.data ?? []).map((r: any) => ({
+      id: r.id,
+      form_title: r.form?.title || "Form submission",
+      submitted_at: r.submitted_at,
+    })),
+    open_forms: (openFormsRes.data ?? []).map((f: any) => ({
+      id: f.id,
+      title: f.title,
+      deadline: f.deadline,
+      max_responses: f.max_responses,
+      responses: submissionCountByTitle.get(f.id) ?? 0,
+    })),
+  };
+
   const attention = {
     pending_submissions: pendingRes.count ?? 0,
     unread_contacts: stats.unread_contacts,
@@ -130,6 +208,7 @@ export async function GET() {
   };
 
   return NextResponse.json({
+    workspace,
     attention,
     stats,
     chartData,
