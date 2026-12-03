@@ -6,6 +6,8 @@ import type { FormWithFields, FormField } from "@/types";
 
 interface PublicFormClientProps {
   form: FormWithFields;
+  /** Builder preview: fully interactive, but nothing is sent or uploaded. */
+  preview?: boolean;
 }
 
 type FieldValue = string | string[] | File | null;
@@ -19,7 +21,8 @@ type StepGroup = {
   fields: FormField[];
 };
 
-export default function PublicFormClient({ form }: PublicFormClientProps) {
+export default function PublicFormClient({ form, preview = false }: PublicFormClientProps) {
+  const [previewNote, setPreviewNote] = useState(false);
   const [values, setValues] = useState<FieldValues>({});
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState("");
@@ -163,7 +166,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
     if (!validateFields(currentStep.fields)) return;
 
     setStep((current) => Math.min(current + 1, steps.length - 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!preview) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function goBack() {
@@ -171,7 +174,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
     if (status === "error") setStatus("idle");
 
     setStep((current) => Math.max(current - 1, 0));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!preview) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function uploadFile(field: FormField, file: File) {
@@ -200,6 +203,11 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
     e.preventDefault();
 
     if (!validateFields(form.form_fields)) return;
+
+    if (preview) {
+      setPreviewNote(true);
+      return;
+    }
 
     if (!consent) {
       setErrorMsg(
@@ -323,19 +331,19 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} noValidate={preview} className="space-y-6">
       {isMultiStep ? (
-        <div className="border border-ocean-600/80 border-t-[4px] border-t-sand-300 bg-ocean-800 p-5 sm:p-6">
+        <div className="ft-surface ft-top p-5 sm:p-6">
           <div className="mb-4">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-sand-300">
+            <p className="ft-link font-mono text-[11px] font-medium uppercase tracking-[0.22em]">
               Step {step + 1} of {steps.length}
             </p>
 
-            <h2 className="mt-2 font-display text-2xl text-white">
+            <h2 className="ft-text mt-2 font-display text-2xl">
               {currentStep.title}
             </h2>
 
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="ft-muted mt-1 text-sm">
               {currentStep.description || "Complete this section to continue."}
             </p>
           </div>
@@ -345,7 +353,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
               <div
                 key={`${stepItem.title}-${index}`}
                 className={`h-1.5 flex-1 rounded-full transition-all ${
-                  index <= step ? "bg-teal-400" : "bg-white/10"
+                  index <= step ? "ft-bar-on" : "ft-bar-off"
                 }`}
                 title={stepItem.title}
               />
@@ -353,15 +361,15 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
           </div>
         </div>
       ) : (
-        <div className="border border-ocean-600/80 border-t-[4px] border-t-sand-300 bg-ocean-800 p-5 sm:p-6">
-          <div className="mb-2 flex justify-between text-xs text-slate-500">
+        <div className="ft-surface ft-top p-5 sm:p-6">
+          <div className="ft-muted mb-2 flex justify-between text-xs">
             <span>Application progress</span>
             <span>{progress}%</span>
           </div>
 
-          <div className="h-1.5 overflow-hidden bg-white/10">
+          <div className="ft-bar-off h-1.5 overflow-hidden rounded-full">
             <div
-              className="h-full bg-sand-300 transition-all duration-300"
+              className="ft-bar-on h-full transition-all duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -382,19 +390,25 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
       ))}
 
       {status === "error" && errorMsg && (
-        <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3">
-          <p className="text-sm leading-relaxed text-red-300">{errorMsg}</p>
+        <div className="ft-error px-4 py-3">
+          <p className="text-sm leading-relaxed">{errorMsg}</p>
         </div>
       )}
 
-      <div className="border border-ocean-600/70 bg-ocean-900 p-5">
+      {preview && previewNote && (
+        <div className="ft-tag px-4 py-3 text-sm">
+          Preview only. Nothing was submitted or saved.
+        </div>
+      )}
+
+      <div className="ft-card p-5">
         {(!isMultiStep || isLastStep) && (
-          <label className="mb-4 flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-300">
+          <label className="ft-soft mb-4 flex cursor-pointer items-start gap-3 text-sm leading-relaxed">
             <input
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="mt-1 h-4 w-4 shrink-0 accent-sand-300"
+              className="ft-check mt-1 shrink-0"
               required
             />
 
@@ -404,7 +418,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
                 href="/privacy"
                 target="_blank"
                 rel="noreferrer"
-                className="text-sand-300 underline underline-offset-2"
+                className="ft-link underline underline-offset-2"
               >
                 Privacy Policy
               </a>{" "}
@@ -420,7 +434,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
               type="button"
               disabled={step === 0 || status === "loading"}
               onClick={goBack}
-              className="btn-line !py-3"
+              className="ft-btn-line"
             >
               Back
             </button>
@@ -432,7 +446,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
                 type="button"
                 disabled={status === "loading"}
                 onClick={goNext}
-                className="btn-sand"
+                className="ft-btn"
               >
                 Continue
               </button>
@@ -458,13 +472,11 @@ function SubmitButton({
     <button
       type="submit"
       disabled={status === "loading"}
-      className={`btn-primary justify-center py-3 text-base disabled:cursor-not-allowed disabled:opacity-60 ${
-        fullWidth ? "w-full" : "px-6"
-      }`}
+      className={`ft-btn ${fullWidth ? "w-full" : ""}`}
     >
       {status === "loading" ? (
         <span className="flex items-center gap-2">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-[color:var(--ft-accent-ink)] border-t-transparent" />
           Submitting application...
         </span>
       ) : (
@@ -491,10 +503,10 @@ function Field({
 }: FieldProps) {
   if (field.field_type === "header") {
     return (
-      <div className="border-l-4 border-sand-300 bg-ocean-800/60 px-5 py-4">
-        <h3 className="font-display text-xl text-white">{field.label}</h3>
+      <div className="ft-header-block px-5 py-4">
+        <h3 className="ft-text font-display text-xl">{field.label}</h3>
         {field.help_text && (
-          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">
+          <p className="ft-soft mt-2 whitespace-pre-line text-sm leading-relaxed">
             {field.help_text}
           </p>
         )}
@@ -503,7 +515,7 @@ function Field({
   }
 
   const help = field.help_text ? (
-    <p className="-mt-1 mb-3 whitespace-pre-line text-xs leading-relaxed text-slate-400">
+    <p className="ft-muted -mt-1 mb-3 whitespace-pre-line text-xs leading-relaxed">
       {field.help_text}
     </p>
   ) : null;
@@ -511,9 +523,9 @@ function Field({
   const label = (
     <label
       htmlFor={field.id}
-      className="mb-3 block text-sm font-semibold leading-relaxed text-white"
+      className="ft-text mb-3 block text-sm font-semibold leading-relaxed"
     >
-      <span className="mr-2 inline-flex h-6 w-6 items-center justify-center bg-sand-300 font-mono text-xs font-bold text-ink">
+      <span className="ft-chip mr-2 inline-flex h-6 w-6 items-center justify-center font-mono text-xs font-bold">
         {index + 1}
       </span>
       {field.label}
@@ -522,7 +534,7 @@ function Field({
   );
 
   return (
-    <div className="border border-ocean-600/70 bg-ocean-900 p-5 transition duration-200 hover:border-sand-300/60">
+    <div className="ft-card p-5">
       {renderField()}
     </div>
   );
@@ -573,8 +585,8 @@ function Field({
       case "radio":
         return (
           <fieldset>
-            <legend className="mb-3 block text-sm font-semibold leading-relaxed text-white">
-              <span className="mr-2 inline-flex h-6 w-6 items-center justify-center bg-sand-300 font-mono text-xs font-bold text-ink">
+            <legend className="ft-text mb-3 block text-sm font-semibold leading-relaxed">
+              <span className="ft-chip mr-2 inline-flex h-6 w-6 items-center justify-center font-mono text-xs font-bold">
                 {index + 1}
               </span>
               {field.label}
@@ -589,11 +601,7 @@ function Field({
                 return (
                   <label
                     key={option}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition ${
-                      checked
-                        ? "border-teal-400/50 bg-teal-500/10"
-                        : "border-white/10 bg-ocean-950/40 hover:border-white/20"
-                    }`}
+                    className={`ft-option ${checked ? "ft-option-on" : ""}`}
                   >
                     <input
                       type="radio"
@@ -602,9 +610,9 @@ function Field({
                       required={field.required}
                       checked={checked}
                       onChange={() => onChange(option)}
-                      className="h-4 w-4 border-ocean-600 bg-ocean-800 text-sand-300 focus:ring-sand-300/30 focus:ring-offset-0"
+                      className="ft-check"
                     />
-                    <span className="text-sm text-slate-200">{option}</span>
+                    <span className="ft-text text-sm">{option}</span>
                   </label>
                 );
               })}
@@ -615,8 +623,8 @@ function Field({
       case "checkbox":
         return (
           <fieldset>
-            <legend className="mb-3 block text-sm font-semibold leading-relaxed text-white">
-              <span className="mr-2 inline-flex h-6 w-6 items-center justify-center bg-sand-300 font-mono text-xs font-bold text-ink">
+            <legend className="ft-text mb-3 block text-sm font-semibold leading-relaxed">
+              <span className="ft-chip mr-2 inline-flex h-6 w-6 items-center justify-center font-mono text-xs font-bold">
                 {index + 1}
               </span>
               {field.label}
@@ -631,11 +639,7 @@ function Field({
                 return (
                   <label
                     key={option}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition ${
-                      checked
-                        ? "border-teal-400/50 bg-teal-500/10"
-                        : "border-white/10 bg-ocean-950/40 hover:border-white/20"
-                    }`}
+                    className={`ft-option ${checked ? "ft-option-on" : ""}`}
                   >
                     <input
                       type="checkbox"
@@ -644,9 +648,9 @@ function Field({
                       onChange={(e) =>
                         onCheckboxChange(option, e.target.checked)
                       }
-                      className="h-4 w-4 rounded border-ocean-600 bg-ocean-800 text-sand-300 focus:ring-sand-300/30 focus:ring-offset-0"
+                      className="ft-check"
                     />
-                    <span className="text-sm text-slate-200">{option}</span>
+                    <span className="ft-text text-sm">{option}</span>
                   </label>
                 );
               })}
@@ -682,17 +686,17 @@ function Field({
             {label}
             {help}
 
-            <div className="rounded-xl border border-dashed border-white/15 bg-ocean-950/40 p-4">
+            <div className="ft-dashed p-4">
               <input
                 id={field.id}
                 type="file"
                 required={field.required}
                 accept={acceptValue}
-                className="block w-full cursor-pointer rounded-lg text-sm text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-sand-300 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-ink hover:file:bg-sand-400"
+                className="ft-soft block w-full cursor-pointer text-sm"
                 onChange={(e) => onChange(e.target.files?.[0] ?? null)}
               />
 
-              <p className="mt-3 text-xs leading-relaxed text-slate-500">
+              <p className="ft-muted mt-3 text-xs leading-relaxed">
                 Allowed: {acceptedTypes.join(", ").toUpperCase()} • Max:{" "}
                 {field.max_size_mb ?? 5}MB
               </p>
@@ -747,15 +751,15 @@ function ResultCard({
   const isSuccess = type === "success";
 
   return (
-    <div className="border-2 border-ink bg-ocean-800 p-10 text-center shadow-[8px_8px_0_0_#e8c48a] sm:p-14">
+    <div className="ft-surface ft-top p-10 text-center sm:p-14">
       <div
         className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full ${
-          isSuccess ? "bg-teal-500/15" : "bg-amber-500/15"
+          isSuccess ? "ft-chip" : "bg-amber-500/15"
         }`}
       >
         {isSuccess ? (
           <svg
-            className="h-8 w-8 text-sand-300"
+            className="h-8 w-8"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -784,17 +788,17 @@ function ResultCard({
         )}
       </div>
 
-      <h2 className="mb-3 font-display text-3xl text-white">
+      <h2 className="ft-text mb-3 font-display text-3xl">
         {title}
       </h2>
 
-      <p className="mx-auto max-w-md leading-relaxed text-slate-300">
+      <p className="ft-soft mx-auto max-w-md leading-relaxed">
         {message}
       </p>
 
       <a
         href="/opportunities"
-        className="btn-line mt-8"
+        className="ft-btn-line mt-8"
       >
         View Other Opportunities
       </a>

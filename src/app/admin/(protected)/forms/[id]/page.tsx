@@ -61,6 +61,7 @@ export default function EditFormPage() {
           form_mode: form.form_mode ?? "single_page",
           generate_qr: form.generate_qr ?? false,
           deadline: form.deadline ?? null,
+          theme: form.theme ?? "classic",
           steps: form.steps ?? [],
           opens_at: form.opens_at ?? null,
           max_responses: form.max_responses ?? null,

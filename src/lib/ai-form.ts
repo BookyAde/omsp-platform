@@ -130,6 +130,7 @@ export interface AIBlueprint {
   requires_review: boolean;
   generate_qr: boolean;
   form_mode: "single_page" | "multi_step";
+  theme: string;
   deadline: string | null;
   approval_email_enabled: boolean;
   approval_email_subject: string;
@@ -204,6 +205,7 @@ export function normaliseBlueprint(raw: any, index: number): AIBlueprint | null 
     requires_review: raw.requires_review === true,
     generate_qr: raw.generate_qr === true,
     form_mode: wantsSteps ? "multi_step" : "single_page",
+    theme: ["classic", "paper", "midnight", "deepsea", "aurora"].includes(raw.theme) ? raw.theme : "classic",
     deadline: normaliseDeadline(raw.deadline),
     approval_email_enabled: raw.approval_email_enabled !== false,
     approval_email_subject: text(raw.approval_email_subject, 300, "Your application has been approved"),

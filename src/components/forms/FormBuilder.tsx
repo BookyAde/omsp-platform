@@ -9,6 +9,11 @@ import { slugify, generateId } from "@/lib/utils";
 import { FIELD_TYPE_LABELS } from "@/lib/constants";
 import type { FieldType, FormStatus, FormFieldDraft, FormStep } from "@/types";
 import StepManager from "./StepManager";
+import ThemePicker from "./ThemePicker";
+import FormPageShell from "./FormPageShell";
+import PublicFormClient from "@/app/f/[slug]/PublicFormClient";
+import { normaliseTheme, type FormThemeId } from "@/lib/form-themes";
+import type { FormWithFields } from "@/types";
 import FormField from "./FormField";
 import FormPreview from "./FormPreview";
 import AIFormAssistant from "./AIFormAssistant";
@@ -29,6 +34,7 @@ interface FormBuilderProps {
     form_mode?: "single_page" | "multi_step";
     deadline: string | null;
     steps?: FormStep[] | null;
+    theme?: string | null;
     opens_at?: string | null;
     max_responses?: number | null;
     success_title?: string | null;
@@ -112,6 +118,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
   const [generateQr, setGenerateQr] = useState(false);
   const [formMode, setFormMode] = useState<"single_page" | "multi_step">("single_page");
   const [deadline, setDeadline] = useState("");
+  const [theme, setTheme] = useState<FormThemeId>("classic");
   const [opensAt, setOpensAt] = useState("");
   const [maxResponses, setMaxResponses] = useState("");
   const [successTitle, setSuccessTitle] = useState("");
@@ -149,6 +156,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     setFormMode(initialData.form_mode ?? "single_page");
     setDeadline(toLocalInput(initialData.deadline));
     setOpensAt(toLocalInput(initialData.opens_at));
+    setTheme(normaliseTheme(initialData.theme));
     setMaxResponses(initialData.max_responses ? String(initialData.max_responses) : "");
     setSuccessTitle(initialData.success_title ?? "");
     setSuccessMessage(initialData.success_message ?? "");
@@ -181,14 +189,14 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     () => ({
       title, slug, slugEdited, description, status, visibility, requiresReview,
       generateQr, formMode, deadline, fields,
-      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta,
+      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta, theme,
       approvalEmailEnabled, approvalEmailSubject, approvalEmailMessage,
       rejectionEmailEnabled, rejectionEmailSubject, rejectionEmailMessage,
     }),
     [
       title, slug, slugEdited, description, status, visibility, requiresReview,
       generateQr, formMode, deadline, fields,
-      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta,
+      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta, theme,
       approvalEmailEnabled, approvalEmailSubject, approvalEmailMessage,
       rejectionEmailEnabled, rejectionEmailSubject, rejectionEmailMessage,
     ]
@@ -203,7 +211,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
       setVisibility(d.visibility); setRequiresReview(d.requiresReview);
       setGenerateQr(d.generateQr); setFormMode(d.formMode);
       setDeadline(d.deadline); setFields(d.fields);
-      setOpensAt(d.opensAt ?? ""); setMaxResponses(d.maxResponses ?? "");
+      setTheme(normaliseTheme(d.theme)); setOpensAt(d.opensAt ?? ""); setMaxResponses(d.maxResponses ?? "");
       setSuccessTitle(d.successTitle ?? ""); setSuccessMessage(d.successMessage ?? "");
       setRedirectUrl(d.redirectUrl ?? ""); setStepMeta(d.stepMeta ?? []);
       setApprovalEmailEnabled(d.approvalEmailEnabled);
@@ -327,6 +335,40 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     setDragId(null);
   }
 
+  // What the public page will receive, built from the unsaved builder state
+  const previewForm = useMemo(
+    () =>
+      ({
+        id: "preview",
+        title: title || "Untitled Form",
+        slug,
+        description: description || null,
+        status,
+        visibility,
+        requires_review: requiresReview,
+        form_mode: formMode,
+        deadline: toIso(deadline),
+        theme,
+        steps: stepList,
+        opens_at: toIso(opensAt),
+        max_responses: maxResponses ? Number(maxResponses) : null,
+        success_title: successTitle || null,
+        success_message: successMessage || null,
+        redirect_url: null,
+        created_at: "",
+        updated_at: "",
+        created_by: null,
+        form_fields: fields.map((f, i) => ({
+          ...f,
+          form_id: "preview",
+          field_order: i,
+          created_at: "",
+          archived_at: null,
+        })),
+      }) as unknown as FormWithFields,
+    [title, slug, description, status, visibility, requiresReview, formMode, deadline, theme, stepList, opensAt, maxResponses, successTitle, successMessage, fields]
+  );
+
   // Apply the version the admin picked in the AI Form Studio
   const handleBlueprintApply = (b: AIBlueprint) => {
     setTitle(b.title);
@@ -337,6 +379,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     setGenerateQr(b.generate_qr);
     setFormMode(b.form_mode);
     setDeadline(b.deadline ?? "");
+    setTheme(normaliseTheme(b.theme));
     setStepMeta(
       Array.from(new Set(b.fields.map((f) => f.step))).map((name) => ({ name, description: "" }))
     );
@@ -489,6 +532,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
         generate_qr: generateQr,
         form_mode: formMode,
         deadline: toIso(deadline),
+        theme,
         opens_at: toIso(opensAt),
         max_responses: maxResponses ? Math.max(1, Math.floor(Number(maxResponses))) : null,
         success_title: successTitle.trim() || null,
@@ -732,14 +776,24 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
       )}
 
       {activeTab === "preview" && (
-        <div className="max-w-2xl mx-auto w-full">
-          <FormPreview
-            title={title || "Untitled Form"}
-            description={description}
-            fields={fields}
-            formMode={formMode}
-            steps={stepList}
-          />
+        <div className="max-w-4xl mx-auto w-full space-y-4">
+          <div className="glass-card p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">Theme</p>
+              <p className="text-xs text-slate-500">This is exactly what people will see. Try it out.</p>
+            </div>
+            <ThemePicker value={theme} onChange={setTheme} compact />
+          </div>
+
+          <FormPageShell form={previewForm} preview>
+            {fields.length === 0 ? (
+              <p className="ft-muted text-center text-sm py-10">
+                Add fields in the Build tab to preview the form.
+              </p>
+            ) : (
+              <PublicFormClient key={`${formMode}-${theme}`} form={previewForm} preview />
+            )}
+          </FormPageShell>
         </div>
       )}
 
@@ -785,6 +839,14 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
                 title="QR code"
                 hint="Create a QR code people can scan to open this form."
               />
+            </div>
+
+            <div>
+              <label className="form-label">Theme</label>
+              <ThemePicker value={theme} onChange={setTheme} />
+              <p className="text-xs text-slate-500 mt-2">
+                Open the Preview tab to see it with your real questions.
+              </p>
             </div>
 
             <div>

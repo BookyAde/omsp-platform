@@ -82,6 +82,7 @@ Design THREE different versions of this form so the admin can choose. Return JSO
       "requires_review": true,
       "generate_qr": false,
       "form_mode": "single_page",
+      "theme": "classic",
       "deadline": null,
       "fields": [
         { "label": "Full Name", "field_type": "text", "required": true, "placeholder": "Your full name", "options": null, "step": "General" }
@@ -105,6 +106,7 @@ ${FIELD_RULES}
 - Every version must include an email question.
 - Set requires_review true when people are applying for something that needs a decision, false for simple registration or feedback.
 - Set generate_qr true only for event check-in or registration forms.
+- "theme" is how the public form looks. Choose one of: "classic" (deep ocean and sand, the OMSP default), "paper" (light and formal, good for fellowships and grants), "midnight" (near black, modern), "deepsea" (animated ocean waves, good for marine events and workshops), "aurora" (animated colour glow, good for launches and conferences). Use the same theme in all three versions unless a different one clearly suits that version.
 - "deadline" is null unless the admin gave a date, then use ISO format like 2026-12-31T23:59.
 - Email messages are warm and professional, 2 to 4 sentences, and use {{name}} for the applicant's name.
 - The three versions must really differ in length and depth, not just wording.`;
