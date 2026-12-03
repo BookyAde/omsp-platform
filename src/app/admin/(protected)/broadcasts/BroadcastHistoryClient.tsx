@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useAdminKit } from "@/components/admin/AdminKit";
 
 type Broadcast = {
   id: string;
@@ -27,6 +28,7 @@ export default function BroadcastHistoryClient({
   broadcasts: Broadcast[];
 }) {
   const router = useRouter();
+  const { toast, confirm } = useAdminKit();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -48,14 +50,14 @@ export default function BroadcastHistoryClient({
       });
 
       if (!res.ok) {
-        // You can replace this with a toast notification later
-        alert("Failed to delete broadcast.");
+        toast("Failed to delete broadcast.", "error");
         return;
       }
 
+      toast("Broadcast deleted.", "success");
       router.refresh();
     } catch {
-      alert("Something went wrong.");
+      toast("Something went wrong.", "error");
     } finally {
       setDeletingId(null);
       setPendingDeleteId(null);

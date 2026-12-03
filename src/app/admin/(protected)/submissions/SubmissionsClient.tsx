@@ -8,6 +8,7 @@ import type { Form } from "@/types";
 import ReviewPanel, { ScoreRing, REC_STYLE, recommendationOf, type AIReview } from "@/components/submissions/ReviewPanel";
 import { Search, Download, X, CheckCircle, XCircle, Sparkles, Loader2 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useAdminKit } from "@/components/admin/AdminKit";
 
 interface SubmissionValue {
   id: string;
@@ -756,6 +757,7 @@ function ReviewModal({
 
 /* ==================== FILE PREVIEW ==================== */
 function FilePreview({ path }: { path: string }) {
+  const { toast, confirm } = useAdminKit();
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const fileName = path.split("/").pop();
@@ -771,7 +773,7 @@ function FilePreview({ path }: { path: string }) {
       if (error || !data?.signedUrl) throw new Error("Failed to load file");
       setUrl(data.signedUrl);
     } catch {
-      alert("Could not load file.");
+      toast("Could not load file.", "error");
     } finally {
       setLoading(false);
     }

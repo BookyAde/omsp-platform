@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
+import { useAdminKit } from "@/components/admin/AdminKit";
 
 type Certificate = {
   id: string;
@@ -22,43 +23,45 @@ type Certificate = {
 // Child component that receives a guaranteed non‑null certificate
 function CertificateDetail({ cert }: { cert: Certificate }) {
   const router = useRouter();
+  const { toast, confirm } = useAdminKit();
 
   async function handleRevoke() {
-    if (!confirm("Revoke this certificate?")) return;
+    if (!(await confirm({ title: "Revoke this certificate?", message: "The public verification page will show it as no longer valid.", confirmLabel: "Revoke", tone: "warning" }))) return;
     const res = await fetch(`/api/certificates/${cert.id}`, {
       method: "PATCH",
       body: JSON.stringify({ status: "revoked" }),
       headers: { "Content-Type": "application/json" }
     });
     if (res.ok) {
+      toast("Certificate revoked.", "success");
       router.refresh();
     } else {
-      alert("Failed to revoke certificate.");
+      toast("Failed to revoke certificate.", "error");
     }
   }
 
   async function handleDelete() {
-    if (!confirm("Permanently delete this certificate?")) return;
+    if (!(await confirm({ title: "Delete this certificate?", message: "The record is removed permanently.", confirmLabel: "Delete", tone: "danger" }))) return;
     const res = await fetch(`/api/certificates/${cert.id}`, { method: "DELETE" });
     if (res.ok) {
       router.push("/admin/certificates");
     } else {
-      alert("Failed to delete certificate.");
+      toast("Failed to delete certificate.", "error");
     }
   }
 
   async function resendEmail() {
     if (!cert.recipient_email || !cert.pdf_url) {
-      alert("Cannot send email: missing email or PDF URL.");
+      toast("Cannot send: this certificate has no email or stored PDF.", "error");
       return;
     }
     const res = await fetch(`/api/certificates/${cert.id}/send-email`, { method: "POST" });
     if (res.ok) {
-      alert("Email sent successfully.");
+      toast("Email sent.", "success");
       router.refresh();
     } else {
       const data = await res.json();
-      alert(data.error || "Failed to send email.");
+      toast(data.error || "Failed to send email.", "error");
     }
   }
 

@@ -11,7 +11,6 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 // ---------- Types ----------
 type Stats = {
@@ -25,6 +24,35 @@ type Stats = {
   active_sponsors: number;
 };
 type ChartPoint = { date: string; count: number };
+type Attention = {
+  pending_submissions: number;
+  unread_contacts: number;
+  closing_forms: { id: string; title: string; deadline: string }[];
+};
+type Activity = { type: string; title: string; subtitle: string; at: string; link: string };
+
+const TONES = {
+  teal: { chip: "bg-teal-500/10 text-teal-300", bar: "bg-teal-400" },
+  sky: { chip: "bg-sky-500/10 text-sky-300", bar: "bg-sky-400" },
+  purple: { chip: "bg-purple-500/10 text-purple-300", bar: "bg-purple-400" },
+  orange: { chip: "bg-orange-500/10 text-orange-300", bar: "bg-orange-400" },
+} as const;
+
+function timeAgo(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.round(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.round(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+function shortDate(iso: string) {
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
 type FormSubmissionCount = { title: string; count: number };
 type FormAnalytics = { id: string; title: string; total: number; countries: Record<string, number> };
 
@@ -76,26 +104,45 @@ const IconEvent = () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24"
 const IconPublicSite = () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zm0 0a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9 9h6M9 12h6M9 15h6" /></svg>;
 
 // KPI Card
-function KPICard({ title, value, subtitle, icon, trend, color }: any) {
+function KPICard({
+  title,
+  value,
+  subtitle,
+  icon,
+  color,
+  href,
+}: {
+  title: string;
+  value: number;
+  subtitle: string;
+  icon: React.ReactNode;
+  color: keyof typeof TONES;
+  href: string;
+}) {
+  const tone = TONES[color];
   return (
-    <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900/90 to-slate-950/90 border border-white/10 p-5 transition-all duration-300 hover:scale-[1.02] hover:border-cyan-400/40 hover:shadow-xl">
+    <Link
+      href={href}
+      className="group relative overflow-hidden rounded-2xl border border-white/10 bg-ocean-900/60 p-5 transition-all duration-300 hover:border-teal-400/40 hover:shadow-xl"
+    >
       <div className="flex items-start justify-between">
         <div>
           <p className="text-sm font-medium text-slate-400">{title}</p>
-          <p className="mt-2 text-3xl font-bold text-white tracking-tight"><AnimatedCounter value={value} /></p>
+          <p className="mt-2 text-3xl font-bold tracking-tight text-white">
+            <AnimatedCounter value={value} />
+          </p>
           <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
-          {trend && <p className="mt-2 text-xs text-emerald-400 flex items-center gap-1">↑ {trend.value} {trend.label}</p>}
         </div>
-        <div className={`rounded-xl bg-${color}-500/10 p-3 text-${color}-400`}>{icon}</div>
+        <div className={`rounded-xl p-3 ${tone.chip}`}>{icon}</div>
       </div>
-      <div className={`absolute bottom-0 left-0 h-1 w-0 bg-${color}-400 transition-all duration-500 group-hover:w-full`} />
-    </div>
+      <div className={`absolute bottom-0 left-0 h-1 w-0 transition-all duration-500 group-hover:w-full ${tone.bar}`} />
+    </Link>
   );
 }
 
 // Activity Item
-function ActivityItem({ type, title, subtitle, date, link }: any) {
-  const iconMap: any = {
+function ActivityItem({ type, title, subtitle, at, link }: Activity) {
+  const iconMap: Record<string, React.ReactNode> = {
     broadcast: <IconBroadcast />,
     certificate: <IconCertificate />,
     submission: <IconSubmissions />,
@@ -103,13 +150,60 @@ function ActivityItem({ type, title, subtitle, date, link }: any) {
   };
   return (
     <Link href={link} className="flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-white/5">
-      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-slate-300">{iconMap[type] || <IconSubmissions />}</div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-white truncate">{title}</p>
-        <p className="text-xs text-slate-400 truncate">{subtitle}</p>
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-slate-300">
+        {iconMap[type] || <IconSubmissions />}
       </div>
-      <div className="text-xs text-slate-500">{date}</div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-white">{title}</p>
+        <p className="truncate text-xs text-slate-400">{subtitle}</p>
+      </div>
+      <div className="shrink-0 text-xs text-slate-500">{timeAgo(at)}</div>
     </Link>
+  );
+}
+
+// Needs attention
+function AttentionRow({ data }: { data: Attention }) {
+  const items: { label: string; detail: string; href: string }[] = [];
+  if (data.pending_submissions > 0)
+    items.push({
+      label: `${data.pending_submissions} submission${data.pending_submissions > 1 ? "s" : ""} awaiting review`,
+      detail: "Open the review queue",
+      href: "/admin/submissions",
+    });
+  if (data.unread_contacts > 0)
+    items.push({
+      label: `${data.unread_contacts} unread message${data.unread_contacts > 1 ? "s" : ""}`,
+      detail: "Read and reply",
+      href: "/admin/contacts",
+    });
+  for (const f of data.closing_forms)
+    items.push({
+      label: `${f.title} closes ${new Date(f.deadline).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
+      detail: "Closing within 7 days",
+      href: `/admin/forms/${f.id}`,
+    });
+
+  return (
+    <div className="rounded-2xl border border-white/10 bg-ocean-900/60 p-5">
+      <h3 className="text-lg font-semibold text-white">Needs attention</h3>
+      {items.length === 0 ? (
+        <p className="mt-2 text-sm text-slate-400">Nothing waiting on you. Reviews, messages and deadlines are all clear.</p>
+      ) : (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((it, i) => (
+            <Link
+              key={i}
+              href={it.href}
+              className="rounded-xl border border-amber-400/20 bg-amber-500/5 px-4 py-3 transition hover:bg-amber-500/10"
+            >
+              <p className="text-sm font-medium text-white">{it.label}</p>
+              <p className="text-xs text-amber-200/70">{it.detail}</p>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -134,11 +228,12 @@ function CountryBarChart({ data }: { data: { country: string; count: number }[] 
 
 // Main Dashboard Component
 export default function DashboardPage() {
-  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<Stats | null>(null);
   const [chartData, setChartData] = useState<ChartPoint[]>([]);
-  const [activities, setActivities] = useState<any[]>([]);
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [attention, setAttention] = useState<Attention | null>(null);
+  const [failed, setFailed] = useState(false);
   const [submissionsByForm, setSubmissionsByForm] = useState<FormSubmissionCount[]>([]);
   const [formsAnalytics, setFormsAnalytics] = useState<FormAnalytics[]>([]);
   const [selectedFormId, setSelectedFormId] = useState<string>("");
@@ -150,16 +245,19 @@ export default function DashboardPage() {
           fetch('/api/admin/dashboard'),
           fetch('/api/admin/dashboard/analytics'),
         ]);
+        if (!dashboardRes.ok) throw new Error("dashboard failed");
         const dashboardData = await dashboardRes.json();
         const analyticsData = await analyticsRes.json().catch(() => ({ forms: [] }));
         setStats(dashboardData.stats);
         setChartData(dashboardData.chartData);
         setActivities(dashboardData.activities);
+        setAttention(dashboardData.attention ?? null);
         setSubmissionsByForm(dashboardData.submissionsByForm || []);
         setFormsAnalytics(analyticsData.forms || []);
         if (analyticsData.forms?.length > 0) setSelectedFormId(analyticsData.forms[0].id);
       } catch (err) {
         console.error(err);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
@@ -169,10 +267,17 @@ export default function DashboardPage() {
 
   const selectedForm = formsAnalytics.find(f => f.id === selectedFormId);
   const countryData = selectedForm ? Object.entries(selectedForm.countries).map(([country, count]) => ({ country, count })).sort((a,b) => b.count - a.count) : [];
-  const maxFormCount = Math.max(...submissionsByForm.map(f => f.count), 0);
+  const maxFormCount = Math.max(...submissionsByForm.map(f => f.count), 1);
 
   if (loading) return <DashboardLoading />;
-  if (!stats) return <div className="text-center py-12 text-slate-400">Failed to load dashboard.</div>;
+  if (!stats || failed)
+    return (
+      <div className="glass-card mx-auto max-w-md p-8 text-center">
+        <p className="text-white">The dashboard could not load.</p>
+        <p className="mt-1 text-sm text-slate-400">Check your connection and try again.</p>
+        <button onClick={() => window.location.reload()} className="btn-primary mt-4 px-4 py-2 text-sm">Reload</button>
+      </div>
+    );
 
   return (
     <div className="space-y-8">
@@ -181,26 +286,24 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
             <h1 className="text-2xl font-bold text-white tracking-tight">Dashboard</h1>
-            <p className="mt-1 text-slate-400 text-sm">Welcome back! Here&apos;s your platform overview.</p>
-          </div>
-          <div className="flex items-center gap-2 rounded-full bg-emerald-500/10 px-4 py-1.5 text-sm text-emerald-400 border border-emerald-500/20">
-            <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>
-            System Operational
+            <p className="mt-1 text-slate-400 text-sm">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
           </div>
         </div>
       </div>
 
+      {attention && <AttentionRow data={attention} />}
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KPICard title="Total Forms" value={stats.total_forms} subtitle={`${stats.published_forms} published`} icon={<IconForms />} color="teal" />
-        <KPICard title="Submissions" value={stats.total_submissions} subtitle={`${stats.submissions_this_month} this month`} icon={<IconSubmissions />} color="sky" trend={{ value: stats.submissions_this_month, label: "this month" }} />
-        <KPICard title="Events" value={stats.total_events} subtitle={`${stats.upcoming_events} upcoming`} icon={<IconEvents />} color="purple" />
-        <KPICard title="Unread Messages" value={stats.unread_contacts} subtitle={`${stats.active_sponsors} active sponsors`} icon={<IconMessages />} color="orange" />
+        <KPICard title="Forms" value={stats.total_forms} subtitle={`${stats.published_forms} published`} icon={<IconForms />} color="teal" href="/admin/forms" />
+        <KPICard title="Submissions" value={stats.total_submissions} subtitle={`${stats.submissions_this_month} this month`} icon={<IconSubmissions />} color="sky" href="/admin/submissions" />
+        <KPICard title="Events" value={stats.total_events} subtitle={`${stats.upcoming_events} upcoming`} icon={<IconEvents />} color="purple" href="/admin/events" />
+        <KPICard title="Unread messages" value={stats.unread_contacts} subtitle={`${stats.active_sponsors} active sponsors`} icon={<IconMessages />} color="orange" href="/admin/contacts" />
       </div>
 
       {/* Row 1: Submissions Trend + Submissions per Form */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 to-ocean-950/80 p-5">
+        <div className="rounded-2xl border border-white/10 bg-ocean-900/60 p-5">
           <div className="flex items-center justify-between mb-4">
             <div><h3 className="text-lg font-semibold text-white">Submissions Trend (30 days)</h3><p className="text-xs text-slate-400">Daily submissions</p></div>
             <div className="flex items-center gap-2 text-xs text-slate-400"><span className="inline-block h-2 w-2 rounded-full bg-cyan-400"></span> per day</div>
@@ -209,16 +312,16 @@ export default function DashboardPage() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} tickLine={false} />
-                <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} tickLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px' }} labelStyle={{ color: '#cbd5e1' }} />
-                <Line type="monotone" dataKey="count" stroke="#22d3ee" strokeWidth={2} dot={{ fill: '#22d3ee', r: 3 }} activeDot={{ r: 5 }} />
+                <XAxis dataKey="date" tickFormatter={shortDate} interval={4} tick={{ fill: '#94a3b8', fontSize: 11 }} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fill: '#94a3b8', fontSize: 11 }} tickLine={false} />
+                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px' }} labelStyle={{ color: '#cbd5e1' }} labelFormatter={(v) => shortDate(String(v))} />
+                <Line type="monotone" dataKey="count" stroke="#22d3ee" strokeWidth={2} dot={false} activeDot={{ r: 5 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 to-ocean-950/80 p-5">
+        <div className="rounded-2xl border border-white/10 bg-ocean-900/60 p-5">
           <h3 className="text-lg font-semibold text-white mb-3">Submissions per Form</h3>
           {submissionsByForm.length === 0 ? (
             <p className="text-slate-400 text-center py-8">No submissions yet.</p>
@@ -240,7 +343,7 @@ export default function DashboardPage() {
 
       {/* Row 2: Country Analytics + Quick Actions (2×2 grid) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1 rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 to-ocean-950/80 p-5">
+        <div className="lg:col-span-1 rounded-2xl border border-white/10 bg-ocean-900/60 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="text-lg font-semibold text-white">Submissions by Country</h3>
             <select value={selectedFormId} onChange={(e) => setSelectedFormId(e.target.value)} className="text-sm bg-slate-800 border border-white/10 rounded-xl px-3 py-1.5 text-white">
@@ -250,18 +353,18 @@ export default function DashboardPage() {
           {selectedForm ? <CountryBarChart data={countryData} /> : <p className="text-slate-400 text-sm text-center py-8">Select a form to see country breakdown.</p>}
         </div>
 
-        <div className="lg:col-span-2 rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 to-ocean-950/80 p-5">
+        <div className="lg:col-span-2 rounded-2xl border border-white/10 bg-ocean-900/60 p-5">
           <h3 className="text-lg font-semibold text-white mb-3">Quick Actions</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button onClick={() => router.push('/admin/broadcasts/new')} className="flex items-center gap-3 rounded-xl bg-cyan-500/10 px-4 py-3 text-white transition hover:bg-cyan-500/20 border border-cyan-500/20">
+            <Link href="/admin/broadcasts/new" className="flex items-center gap-3 rounded-xl bg-cyan-500/10 px-4 py-3 text-white transition hover:bg-cyan-500/20 border border-cyan-500/20">
               <IconBroadcast /> New Broadcast
-            </button>
-            <button onClick={() => router.push('/admin/certificates/new')} className="flex items-center gap-3 rounded-xl bg-emerald-500/10 px-4 py-3 text-white transition hover:bg-emerald-500/20 border border-emerald-500/20">
+            </Link>
+            <Link href="/admin/certificates/new" className="flex items-center gap-3 rounded-xl bg-emerald-500/10 px-4 py-3 text-white transition hover:bg-emerald-500/20 border border-emerald-500/20">
               <IconCertificate /> Generate Certificate
-            </button>
-            <button onClick={() => router.push('/admin/events/new')} className="flex items-center gap-3 rounded-xl bg-purple-500/10 px-4 py-3 text-white transition hover:bg-purple-500/20 border border-purple-500/20">
+            </Link>
+            <Link href="/admin/events/new" className="flex items-center gap-3 rounded-xl bg-purple-500/10 px-4 py-3 text-white transition hover:bg-purple-500/20 border border-purple-500/20">
               <IconEvent /> Create Event
-            </button>
+            </Link>
             <a href="/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl bg-slate-500/10 px-4 py-3 text-white transition hover:bg-slate-500/20 border border-slate-500/20">
               <IconPublicSite /> View Public Site
             </a>
@@ -270,10 +373,10 @@ export default function DashboardPage() {
       </div>
 
       {/* Recent Activity */}
-      <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 to-ocean-950/80 p-5">
+      <div className="rounded-2xl border border-white/10 bg-ocean-900/60 p-5">
         <div className="flex items-center justify-between mb-4"><h3 className="text-lg font-semibold text-white">Recent Activity</h3><span className="text-xs text-slate-400">Latest updates across the platform</span></div>
         <div className="space-y-1 max-h-96 overflow-y-auto custom-scrollbar">
-          {activities.length === 0 ? <p className="text-center text-slate-500 py-8">No recent activity</p> : activities.map((act, idx) => <ActivityItem key={idx} {...act} />)}
+          {activities.length === 0 ? <p className="text-center text-slate-500 py-8">No recent activity</p> : activities.map((act, idx) => <ActivityItem key={`${act.type}-${act.at}-${idx}`} {...act} />)}
         </div>
       </div>
 
@@ -290,8 +393,8 @@ function DashboardLoading() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[1,2,3,4].map(i=><div key={i} className="rounded-2xl bg-gradient-to-br from-slate-900/90 to-slate-950/90 border border-white/10 p-5 animate-pulse"><div className="flex items-start justify-between"><div className="flex-1"><div className="h-4 bg-slate-700 rounded w-24 mb-2"/><div className="h-8 bg-slate-700 rounded w-16 mt-1"/><div className="h-3 bg-slate-800 rounded w-32 mt-2"/></div><div className="h-10 w-10 rounded-xl bg-slate-700"/></div></div>)}
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6"><div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 to-ocean-950/80 p-5 animate-pulse"><div className="h-5 bg-slate-700 rounded w-40 mb-4"/><div className="h-64 bg-slate-800/50 rounded-xl"/></div><div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 to-ocean-950/80 p-5 animate-pulse"><div className="h-5 bg-slate-700 rounded w-40 mb-4"/><div className="space-y-3"><div className="h-6 bg-slate-800 rounded"/><div className="h-6 bg-slate-800 rounded"/><div className="h-6 bg-slate-800 rounded"/></div></div></div>
-      <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 to-ocean-950/80 p-5 animate-pulse"><div className="h-5 bg-slate-700 rounded w-40 mb-4"/><div className="space-y-2">{[...Array(5)].map((_,i)=><div key={i} className="flex items-center gap-3"><div className="h-9 w-9 rounded-full bg-slate-800"/><div className="flex-1"><div className="h-4 bg-slate-700 rounded w-48 mb-1"/><div className="h-3 bg-slate-800 rounded w-32"/></div><div className="h-3 bg-slate-800 rounded w-16"/></div>)}</div></div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6"><div className="rounded-2xl border border-white/10 bg-ocean-900/60 p-5 animate-pulse"><div className="h-5 bg-slate-700 rounded w-40 mb-4"/><div className="h-64 bg-slate-800/50 rounded-xl"/></div><div className="rounded-2xl border border-white/10 bg-ocean-900/60 p-5 animate-pulse"><div className="h-5 bg-slate-700 rounded w-40 mb-4"/><div className="space-y-3"><div className="h-6 bg-slate-800 rounded"/><div className="h-6 bg-slate-800 rounded"/><div className="h-6 bg-slate-800 rounded"/></div></div></div>
+      <div className="rounded-2xl border border-white/10 bg-ocean-900/60 p-5 animate-pulse"><div className="h-5 bg-slate-700 rounded w-40 mb-4"/><div className="space-y-2">{[...Array(5)].map((_,i)=><div key={i} className="flex items-center gap-3"><div className="h-9 w-9 rounded-full bg-slate-800"/><div className="flex-1"><div className="h-4 bg-slate-700 rounded w-48 mb-1"/><div className="h-3 bg-slate-800 rounded w-32"/></div><div className="h-3 bg-slate-800 rounded w-16"/></div>)}</div></div>
     </div>
   );
 }

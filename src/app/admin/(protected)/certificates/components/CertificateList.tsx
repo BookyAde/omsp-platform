@@ -1,9 +1,10 @@
 // src/app/admin/(protected)/certificates/components/CertificateList.tsx
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { StatusBadge, useAdminKit } from "@/components/admin/AdminKit";
 
 type Certificate = {
   id: string;
@@ -23,49 +24,122 @@ type Certificate = {
   verification_url: string;
 };
 
-export default function CertificateList({ initialCertificates }: { initialCertificates: Certificate[] }) {
+const PAGE_SIZE = 20;
+const FILTERS = ["all", "valid", "revoked", "expired"] as const;
+
+function formatDate(value?: string | null) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export default function CertificateList({
+  initialCertificates,
+}: {
+  initialCertificates: Certificate[];
+}) {
   const router = useRouter();
+  const { toast, confirm } = useAdminKit();
   const [certificates, setCertificates] = useState(initialCertificates);
-  const [sendingId, setSendingId] = useState<string | null>(null);
-  const [actionModal, setActionModal] = useState<{ type: "revoke" | "delete"; cert: Certificate | null }>({ type: "revoke", cert: null });
-  const [actionLoading, setActionLoading] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const [page, setPage] = useState(1);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: certificates.length, valid: 0, revoked: 0, expired: 0 };
+    for (const cert of certificates) c[cert.status] = (c[cert.status] ?? 0) + 1;
+    return c;
+  }, [certificates]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return certificates.filter((c) => {
+      if (filter !== "all" && c.status !== filter) return false;
+      if (!q) return true;
+      return [c.recipient_name, c.recipient_email, c.certificate_id, c.certificate_title, c.programme_title]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
+  }, [certificates, query, filter]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const visible = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   async function resendEmail(cert: Certificate) {
-    if (!cert.recipient_email || !cert.pdf_url) return;
-    setSendingId(cert.id);
-    const res = await fetch(`/api/certificates/${cert.id}/send-email`, { method: "POST" });
-    const data = await res.json();
-    if (res.ok) {
-      setCertificates(prev => prev.map(c => c.id === cert.id ? { ...c, email_sent: true, email_sent_at: data.email_sent_at } : c));
-      alert("Email sent.");
-    } else {
-      alert(data.error || "Failed to send email.");
+    if (!cert.recipient_email || !cert.pdf_url) {
+      toast("This certificate has no email address or stored PDF to send.", "error");
+      return;
     }
-    setSendingId(null);
+    setBusyId(cert.id);
+    try {
+      const res = await fetch(`/api/certificates/${cert.id}/send-email`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setCertificates((prev) =>
+          prev.map((c) => (c.id === cert.id ? { ...c, email_sent: true, email_sent_at: data.email_sent_at } : c))
+        );
+        toast(`Sent to ${cert.recipient_email}.`, "success");
+      } else {
+        toast(data.error || "Failed to send email.", "error");
+      }
+    } catch {
+      toast("Network error while sending.", "error");
+    } finally {
+      setBusyId(null);
+    }
   }
 
-  async function confirmAction() {
-    if (!actionModal.cert) return;
-    setActionLoading(true);
-    const { id } = actionModal.cert;
-    const res = await fetch(`/api/certificates/${id}`, {
-      method: actionModal.type === "revoke" ? "PATCH" : "DELETE",
-      headers: actionModal.type === "revoke" ? { "Content-Type": "application/json" } : undefined,
-      body: actionModal.type === "revoke" ? JSON.stringify({ status: "revoked" }) : undefined,
+  async function revoke(cert: Certificate) {
+    const ok = await confirm({
+      title: "Revoke this certificate?",
+      message: `${cert.recipient_name} (${cert.certificate_id}). The public verification page will show it as no longer valid.`,
+      confirmLabel: "Revoke",
+      tone: "warning",
     });
-    if (res.ok) {
-      if (actionModal.type === "revoke") {
-        const updated = await res.json();
-        setCertificates(prev => prev.map(c => c.id === id ? updated : c));
-      } else {
-        setCertificates(prev => prev.filter(c => c.id !== id));
-      }
-    } else {
-      alert("Action failed.");
+    if (!ok) return;
+    setBusyId(cert.id);
+    try {
+      const res = await fetch(`/api/certificates/${cert.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "revoked" }),
+      });
+      if (!res.ok) throw new Error();
+      const updated = await res.json();
+      setCertificates((prev) => prev.map((c) => (c.id === cert.id ? { ...c, ...updated } : c)));
+      toast("Certificate revoked.", "success");
+      router.refresh();
+    } catch {
+      toast("Could not revoke the certificate.", "error");
+    } finally {
+      setBusyId(null);
     }
-    setActionModal({ type: "revoke", cert: null });
-    setActionLoading(false);
-    router.refresh();
+  }
+
+  async function remove(cert: Certificate) {
+    const ok = await confirm({
+      title: "Delete this certificate?",
+      message: `${cert.recipient_name} (${cert.certificate_id}). The record is removed permanently.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusyId(cert.id);
+    try {
+      const res = await fetch(`/api/certificates/${cert.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      setCertificates((prev) => prev.filter((c) => c.id !== cert.id));
+      toast("Certificate deleted.", "success");
+      router.refresh();
+    } catch {
+      toast("Could not delete the certificate.", "error");
+    } finally {
+      setBusyId(null);
+    }
   }
 
   function downloadQr(cert: Certificate) {
@@ -75,86 +149,185 @@ export default function CertificateList({ initialCertificates }: { initialCertif
     link.click();
   }
 
-  function copyLink(url: string) {
-    navigator.clipboard.writeText(url);
-    alert("Verification link copied.");
+  async function copyLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Verification link copied.", "success");
+    } catch {
+      toast("Could not copy. Long-press the link on the certificate page instead.", "error");
+    }
   }
 
   if (certificates.length === 0) {
-    return <div className="glass-card p-10 text-center text-slate-500">No certificates generated yet.</div>;
+    return (
+      <div className="glass-card p-12 text-center">
+        <p className="text-slate-300">No certificates yet.</p>
+        <p className="mt-1 text-sm text-slate-500">Generate the first one and it will appear here.</p>
+        <Link href="/admin/certificates/new" className="btn-primary mt-5 inline-flex px-4 py-2 text-sm">
+          + New Certificate
+        </Link>
+      </div>
+    );
   }
 
-  return (
-    <>
-      {/* Desktop table */}
-      <div className="hidden md:block glass-card overflow-x-auto">
-        <table className="min-w-full">
-          <thead className="border-b border-ocean-700/50">
-            <tr className="text-left text-xs font-mono uppercase text-slate-500">
-              <th className="px-4 py-3">Recipient</th><th>Title</th><th>Programme</th><th>Certificate ID</th><th>Status</th><th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {certificates.map(cert => (
-              <tr key={cert.id} className="border-b border-ocean-700/30 hover:bg-ocean-800/30">
-                <td className="px-4 py-3 text-sm font-medium text-white">{cert.recipient_name}</td>
-                <td className="px-4 py-3 text-sm">{cert.certificate_title || cert.certificate_type}</td>
-                <td className="px-4 py-3 text-sm">{cert.programme_title || "—"}</td>
-                <td className="px-4 py-3 text-sm font-mono">{cert.certificate_id}</td>
-                <td className="px-4 py-3 text-sm capitalize">{cert.status}</td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex gap-2">
-                    <Link href={`/admin/certificates/${cert.id}`} className="text-ocean-400 text-xs border border-ocean-400/30 px-2 py-1 rounded">View</Link>
-                    <button onClick={() => downloadQr(cert)} className="text-white text-xs border border-white/20 px-2 py-1 rounded">QR</button>
-                    <button onClick={() => copyLink(cert.verification_url)} className="text-white text-xs border border-white/20 px-2 py-1 rounded">Copy</button>
-                    <a href={`/api/certificates/${cert.id}/pdf`} download className="text-cyan-400 text-xs border border-cyan-400/30 px-2 py-1 rounded">PDF</a>
-                    <button onClick={() => resendEmail(cert)} disabled={sendingId === cert.id || !cert.recipient_email || !cert.pdf_url} className="text-emerald-400 text-xs border border-emerald-400/30 px-2 py-1 rounded disabled:opacity-50">Send</button>
-                    <button onClick={() => setActionModal({ type: "revoke", cert })} disabled={cert.status === "revoked"} className="text-amber-400 text-xs border border-amber-400/30 px-2 py-1 rounded">Revoke</button>
-                    <button onClick={() => setActionModal({ type: "delete", cert })} className="text-red-400 text-xs border border-red-400/30 px-2 py-1 rounded">Del</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Mobile cards */}
-      <div className="md:hidden space-y-4">
-        {certificates.map(cert => (
-          <div key={cert.id} className="glass-card p-4 space-y-2">
-            <p className="font-bold text-white">{cert.recipient_name}</p>
-            <p className="text-sm text-slate-300">{cert.certificate_title}</p>
-            <p className="text-xs text-slate-400">{cert.certificate_id}</p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Link href={`/admin/certificates/${cert.id}`} className="text-ocean-400 text-xs border border-ocean-400/30 px-2 py-1 rounded">View</Link>
-              <button onClick={() => downloadQr(cert)} className="text-white text-xs border border-white/20 px-2 py-1 rounded">QR</button>
-              <button onClick={() => copyLink(cert.verification_url)} className="text-white text-xs border border-white/20 px-2 py-1 rounded">Copy</button>
-              <a href={`/api/certificates/${cert.id}/pdf`} download className="text-cyan-400 text-xs border border-cyan-400/30 px-2 py-1 rounded">PDF</a>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Confirmation Modal */}
-      {actionModal.cert && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="glass-card max-w-md w-full p-6">
-            <h3 className="text-xl font-bold text-white">{actionModal.type === "revoke" ? "Revoke Certificate" : "Delete Certificate"}</h3>
-            <p className="mt-2 text-slate-300">{actionModal.type === "revoke" ? "This will invalidate the public verification page." : "Permanently remove this certificate record."}</p>
-            <div className="mt-4 bg-white/5 p-3 rounded">
-              <p>{actionModal.cert.recipient_name}</p>
-              <p className="text-xs text-slate-400">{actionModal.cert.certificate_id}</p>
-            </div>
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setActionModal({ type: "revoke", cert: null })} className="px-4 py-2 bg-white/10 rounded">Cancel</button>
-              <button onClick={confirmAction} disabled={actionLoading} className={`px-4 py-2 rounded ${actionModal.type === "revoke" ? "bg-amber-500 text-black" : "bg-red-600 text-white"}`}>
-                {actionLoading ? "Processing..." : actionModal.type === "revoke" ? "Revoke" : "Delete"}
+  const actions = (cert: Certificate) => {
+    const busy = busyId === cert.id;
+    const canSend = !!cert.recipient_email && !!cert.pdf_url;
+    const item = "block w-full px-3 py-2 text-left text-sm hover:bg-white/5 disabled:opacity-40 disabled:hover:bg-transparent";
+    return (
+      <div className="relative">
+        <button
+          aria-label="More actions"
+          aria-expanded={menuId === cert.id}
+          onClick={() => setMenuId(menuId === cert.id ? null : cert.id)}
+          className="rounded-lg border border-white/15 px-2.5 py-1 text-slate-200 hover:bg-white/5"
+        >
+          ⋯
+        </button>
+        {menuId === cert.id && (
+          <>
+            <div className="fixed inset-0 z-30" onClick={() => setMenuId(null)} />
+            <div
+              className="absolute right-0 z-40 mt-1 w-48 overflow-hidden rounded-xl border border-white/10 bg-ocean-900 text-slate-200 shadow-2xl"
+              onClick={() => setMenuId(null)}
+            >
+              <button className={item} onClick={() => downloadQr(cert)}>Download QR</button>
+              <button className={item} onClick={() => copyLink(cert.verification_url)}>Copy verify link</button>
+              <a className={item} href={`/api/certificates/${cert.id}/pdf`} download>Download PDF</a>
+              <button className={item} disabled={busy || !canSend} onClick={() => resendEmail(cert)}>
+                {cert.email_sent ? "Resend email" : "Send email"}
+              </button>
+              <button className={`${item} text-amber-300`} disabled={busy || cert.status === "revoked"} onClick={() => revoke(cert)}>
+                Revoke
+              </button>
+              <button className={`${item} text-red-300`} disabled={busy} onClick={() => remove(cert)}>
+                Delete
               </button>
             </div>
-          </div>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <input
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Search name, email, ID or programme"
+          className="w-full rounded-xl border border-white/10 bg-ocean-900/60 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-teal-400/50 focus:outline-none sm:max-w-sm"
+        />
+        <div className="flex gap-1.5 overflow-x-auto">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              onClick={() => {
+                setFilter(f);
+                setPage(1);
+              }}
+              className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs capitalize ${
+                filter === f
+                  ? "border-teal-400/60 bg-teal-500/15 text-teal-200"
+                  : "border-white/10 text-slate-400 hover:text-white"
+              }`}
+            >
+              {f} ({counts[f] ?? 0})
+            </button>
+          ))}
         </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="glass-card p-10 text-center text-sm text-slate-400">Nothing matches that search.</div>
+      ) : (
+        <>
+          <div className="glass-card hidden md:block">
+            <table className="min-w-full">
+              <thead className="border-b border-ocean-700/50">
+                <tr className="text-left text-xs font-mono uppercase text-slate-500">
+                  <th className="px-4 py-3">Recipient</th>
+                  <th className="px-4 py-3">Certificate</th>
+                  <th className="px-4 py-3">ID</th>
+                  <th className="px-4 py-3">Issued</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((cert) => (
+                  <tr key={cert.id} className="border-b border-ocean-700/30 hover:bg-ocean-800/30">
+                    <td className="px-4 py-3">
+                      <p className="text-sm font-medium text-white">{cert.recipient_name}</p>
+                      <p className="text-xs text-slate-500">
+                        {cert.recipient_email || "No email"}
+                        {cert.email_sent ? " · emailed" : ""}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-slate-300">
+                      {cert.certificate_title || cert.certificate_type}
+                      {cert.programme_title && <p className="text-xs text-slate-500">{cert.programme_title}</p>}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-400">{cert.certificate_id}</td>
+                    <td className="px-4 py-3 text-sm text-slate-400">{formatDate(cert.issue_date)}</td>
+                    <td className="px-4 py-3"><StatusBadge status={cert.status} /></td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-2">
+                        <Link href={`/admin/certificates/${cert.id}`} className="rounded-lg border border-teal-400/30 px-3 py-1 text-xs text-teal-300 hover:bg-teal-500/10">
+                          View
+                        </Link>
+                        {actions(cert)}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="space-y-3 md:hidden">
+            {visible.map((cert) => (
+              <div key={cert.id} className="glass-card space-y-2 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-white">{cert.recipient_name}</p>
+                    <p className="truncate text-xs text-slate-500">{cert.recipient_email || "No email"}</p>
+                  </div>
+                  <StatusBadge status={cert.status} />
+                </div>
+                <p className="text-sm text-slate-300">{cert.certificate_title || cert.certificate_type}</p>
+                <p className="font-mono text-xs text-slate-500">
+                  {cert.certificate_id} · {formatDate(cert.issue_date)}
+                </p>
+                <div className="flex items-center gap-2 pt-1">
+                  <Link href={`/admin/certificates/${cert.id}`} className="flex-1 rounded-lg border border-teal-400/30 py-2 text-center text-sm text-teal-300">
+                    View
+                  </Link>
+                  {actions(cert)}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {pageCount > 1 && (
+            <div className="flex items-center justify-between pt-1 text-sm text-slate-400">
+              <button disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className="rounded-lg border border-white/10 px-3 py-1.5 disabled:opacity-40">
+                Previous
+              </button>
+              <span>
+                Page {safePage} of {pageCount}
+              </span>
+              <button disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)} className="rounded-lg border border-white/10 px-3 py-1.5 disabled:opacity-40">
+                Next
+              </button>
+            </div>
+          )}
+        </>
       )}
-    </>
+    </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import AdminSidebar from "./AdminSidebar";
 import AdminHeader from "./AdminHeader";
+import { AdminKitProvider } from "@/components/admin/AdminKit";
 
 interface AdminShellProps {
   children: React.ReactNode;
@@ -16,6 +17,7 @@ export default function AdminShell({ children, user }: AdminShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
+    <AdminKitProvider>
     <div className="min-h-screen bg-ocean-950">
       <AdminSidebar
         open={sidebarOpen}
@@ -33,5 +35,6 @@ export default function AdminShell({ children, user }: AdminShellProps) {
         </main>
       </div>
     </div>
+    </AdminKitProvider>
   );
 }

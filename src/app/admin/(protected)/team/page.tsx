@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase";
+import { useAdminKit } from "@/components/admin/AdminKit";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -27,6 +28,7 @@ type AdminRow = {
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 export default function AdminTeamPage() {
+  const { toast, confirm } = useAdminKit();
   const supabase = createBrowserClient();
   const [activeTab, setActiveTab] = useState<"team" | "admins" | "revoked">("team");
 
@@ -119,7 +121,7 @@ export default function AdminTeamPage() {
       
       await loadMembers();
     } catch (error: any) {
-      alert(error.message || "Something went wrong while saving team member.");
+      toast(error.message || "Something went wrong while saving team member.", "error");
     } finally {
       setSaving(false);
     }
@@ -132,14 +134,14 @@ export default function AdminTeamPage() {
       .eq("id", member.id);
 
     if (!error) await loadMembers();
-    else alert(error.message);
+    else toast(error.message, "error");
   }
 
   async function deleteMember(member: TeamMember) {
-    if (!confirm("Delete this team member?")) return;
+    if (!(await confirm({ title: "Delete this team member?", confirmLabel: "Delete", tone: "danger" }))) return;
     const { error } = await supabase.from("team_members").delete().eq("id", member.id);
     if (!error) await loadMembers();
-    else alert(error.message);
+    else toast(error.message, "error");
   }
 
   // ─── SYSTEM ADMINS LOGIC ───────────────────────────────────────────────────
@@ -179,20 +181,20 @@ export default function AdminTeamPage() {
   }
 
   async function handleRevokeAdmin(id: string, name: string) {
-    if (!confirm(`Are you sure you want to revoke admin access for ${name}?`)) return;
+    if (!(await confirm({ title: `Revoke admin access for ${name}?`, message: "They will no longer be able to open the admin area.", confirmLabel: "Revoke", tone: "danger" }))) return;
 
     try {
       const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
       
       if (!res.ok) {
         const data = await res.json();
-        alert(data.error || "Failed to revoke admin.");
+        toast(data.error || "Failed to revoke admin.", "error");
         return;
       }
       
       loadAdmins();
     } catch (err) {
-      alert("An unexpected error occurred.");
+      toast("An unexpected error occurred.", "error");
     }
   }
 

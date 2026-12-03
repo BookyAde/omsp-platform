@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { useAdminKit } from "@/components/admin/AdminKit";
 
 type GalleryItem = {
   id: string;
@@ -33,6 +34,7 @@ function IconGallery() {
 }
 
 export default function AdminGalleryPage() {
+  const { toast, confirm } = useAdminKit();
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -61,7 +63,7 @@ export default function AdminGalleryPage() {
     e.preventDefault();
 
     if (!title.trim() || images.length === 0) {
-      alert("Please add a title and select at least one image.");
+      toast("Please add a title and select at least one image.", "error");
       return;
     }
 
@@ -84,7 +86,7 @@ export default function AdminGalleryPage() {
 
     if (!res.ok) {
       const error = await res.json();
-      alert(error.error || "Upload failed.");
+      toast(error.error || "Upload failed.", "error");
       setLoading(false);
       return;
     }
@@ -123,7 +125,7 @@ export default function AdminGalleryPage() {
   }
 
   async function deleteItem(id: string) {
-    const confirmed = confirm("Delete this gallery item?");
+    const confirmed = await confirm({ title: "Delete this gallery item?", confirmLabel: "Delete", tone: "danger" });
     if (!confirmed) return;
 
     await fetch(`/api/gallery/${id}`, {

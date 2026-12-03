@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ContactStatus } from "@/types";
+import { useAdminKit } from "@/components/admin/AdminKit";
 
 interface ContactActionsProps {
   id: string;
@@ -14,6 +15,7 @@ export default function ContactActions({
   currentStatus,
 }: ContactActionsProps) {
   const router = useRouter();
+  const { toast, confirm } = useAdminKit();
   const [busy, setBusy] = useState(false);
 
   async function updateStatus(status: ContactStatus) {
@@ -29,7 +31,7 @@ export default function ContactActions({
       });
 
       if (!res.ok) {
-        alert("Failed to update message status.");
+        toast("Failed to update message status.", "error");
         return;
       }
 
@@ -40,9 +42,12 @@ export default function ContactActions({
   }
 
   async function deleteMessage() {
-    const confirmed = confirm(
-      "Are you sure you want to delete this contact message?"
-    );
+    const confirmed = await confirm({
+      title: "Delete this message?",
+      message: "This cannot be undone.",
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
 
     if (!confirmed) return;
 
@@ -55,7 +60,7 @@ export default function ContactActions({
 
       if (!res.ok) {
         const result = await res.json().catch(() => null);
-        alert(result?.error || "Failed to delete contact message.");
+        toast(result?.error || "Failed to delete contact message.", "error");
         return;
       }
 

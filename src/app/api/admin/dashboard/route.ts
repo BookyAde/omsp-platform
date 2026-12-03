@@ -26,6 +26,8 @@ export async function GET() {
     recentSubsRes,
     recentContactsRes,
     submissionsByFormRes,
+    pendingRes,
+    closingRes,
   ] = await Promise.all([
     supabase.from("forms").select("status", { count: "exact" }),
     supabase.from("form_submissions").select("submitted_at", { count: "exact" }),
@@ -38,6 +40,15 @@ export async function GET() {
     supabase.from("form_submissions").select("id, submitted_at, form:forms(title, slug)").order("submitted_at", { ascending: false }).limit(5),
     supabase.from("contacts").select("id, name, email, subject, status, submitted_at").order("submitted_at", { ascending: false }).limit(5),
     supabase.from("form_submissions").select("form_id, form:forms(title)").not("form_id", "is", null),
+    supabase.from("form_submissions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase
+      .from("forms")
+      .select("id, title, deadline")
+      .eq("status", "published")
+      .gte("deadline", now)
+      .lte("deadline", new Date(Date.now() + 7 * 86400000).toISOString())
+      .order("deadline", { ascending: true })
+      .limit(5),
   ]);
 
   // Stats
@@ -58,10 +69,13 @@ export async function GET() {
     const date = new Date(sub.submitted_at).toISOString().split("T")[0];
     trendMap.set(date, (trendMap.get(date) || 0) + 1);
   });
-  const chartData = Array.from(trendMap.entries())
-    .map(([date, count]) => ({ date, count }))
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(-30); // last 30 days
+  const chartData: { date: string; count: number }[] = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().split("T")[0];
+    chartData.push({ date: key, count: trendMap.get(key) || 0 });
+  }
 
   // Submissions per form (for bar chart)
   const formCounts: Record<string, { title: string; count: number }> = {};
@@ -79,33 +93,44 @@ export async function GET() {
       type: "broadcast",
       title: b.subject,
       subtitle: "Broadcast email sent",
-      date: new Date(b.created_at).toLocaleDateString(),
+      at: b.created_at,
       link: `/admin/broadcasts/${b.id}`,
     })),
     ...(recentCertificatesRes.data ?? []).map((c: any) => ({
       type: "certificate",
       title: `Certificate for ${c.recipient_name}`,
       subtitle: c.certificate_id,
-      date: new Date(c.created_at).toLocaleDateString(),
+      at: c.created_at,
       link: `/admin/certificates/${c.id}`,
     })),
     ...(recentSubsRes.data ?? []).map((s: any) => ({
       type: "submission",
       title: s.form?.title || "Form submission",
       subtitle: "New submission",
-      date: new Date(s.submitted_at).toLocaleDateString(),
+      at: s.submitted_at,
       link: `/admin/submissions`,
     })),
     ...(recentContactsRes.data ?? []).map((c: any) => ({
       type: "contact",
       title: c.name,
       subtitle: c.subject,
-      date: new Date(c.submitted_at).toLocaleDateString(),
+      at: c.submitted_at,
       link: `/admin/contacts`,
     })),
-  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 8);
+  ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 8);
+
+  const attention = {
+    pending_submissions: pendingRes.count ?? 0,
+    unread_contacts: stats.unread_contacts,
+    closing_forms: (closingRes.data ?? []).map((f: any) => ({
+      id: f.id,
+      title: f.title,
+      deadline: f.deadline,
+    })),
+  };
 
   return NextResponse.json({
+    attention,
     stats,
     chartData,
     activities,

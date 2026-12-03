@@ -8,6 +8,7 @@ import {
   type PolicyDocument,
   type PolicyType,
 } from "@/lib/policy-meta";
+import { useAdminKit } from "@/components/admin/AdminKit";
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-ocean-700 bg-ocean-950/70 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-teal-400/70";
@@ -28,6 +29,7 @@ function formatDate(value: string | null) {
 }
 
 export default function AdminPoliciesPage() {
+  const { toast, confirm } = useAdminKit();
   const [docs, setDocs] = useState<PolicyDocument[]>([]);
   const [fetching, setFetching] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -112,9 +114,11 @@ export default function AdminPoliciesPage() {
   async function act(id: string, action: "publish" | "archive") {
     if (
       action === "publish" &&
-      !confirm(
-        "Publish this version? It goes live on the website straight away and replaces the current one."
-      )
+      !(await confirm({
+        title: "Publish this version?",
+        message: "It goes live on the website straight away and replaces the current one.",
+        confirmLabel: "Publish",
+      }))
     ) {
       return;
     }
@@ -146,7 +150,7 @@ export default function AdminPoliciesPage() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this draft?")) return;
+    if (!(await confirm({ title: "Delete this draft?", confirmLabel: "Delete", tone: "danger" }))) return;
 
     setBusyId(id);
     setError("");
