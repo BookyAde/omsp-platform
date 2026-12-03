@@ -47,6 +47,9 @@ export default function CertificateList({
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
+  const [emailFilter, setEmailFilter] = useState<"all" | "not_sent" | "sent" | "no_email">("all");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkSending, setBulkSending] = useState(false);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: certificates.length, valid: 0, revoked: 0, expired: 0 };
@@ -58,12 +61,15 @@ export default function CertificateList({
     const q = query.trim().toLowerCase();
     return certificates.filter((c) => {
       if (filter !== "all" && c.status !== filter) return false;
+      if (emailFilter === "sent" && !c.email_sent) return false;
+      if (emailFilter === "not_sent" && (c.email_sent || !c.recipient_email || !c.pdf_url)) return false;
+      if (emailFilter === "no_email" && c.recipient_email) return false;
       if (!q) return true;
       return [c.recipient_name, c.recipient_email, c.certificate_id, c.certificate_title, c.programme_title]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [certificates, query, filter]);
+  }, [certificates, query, filter, emailFilter]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
@@ -91,6 +97,63 @@ export default function CertificateList({
     } finally {
       setBusyId(null);
     }
+  }
+
+  const selectedCerts = certificates.filter(
+    (c) => selected.includes(c.id) && c.recipient_email && c.pdf_url && c.status === "valid"
+  );
+
+  function toggle(id: string) {
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  const visibleIds = visible.map((c) => c.id);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
+
+  function toggleVisible() {
+    setSelected((prev) =>
+      allVisibleSelected ? prev.filter((id) => !visibleIds.includes(id)) : Array.from(new Set([...prev, ...visibleIds]))
+    );
+  }
+
+  async function sendSelected() {
+    if (selectedCerts.length === 0) {
+      toast("None of the selected certificates can be emailed (needs a valid status, an email and a stored PDF).", "error");
+      return;
+    }
+    const ok = await confirm({
+      title: `Email ${selectedCerts.length} certificate${selectedCerts.length > 1 ? "s" : ""}?`,
+      message: "Each recipient gets their certificate PDF and verification link.",
+      confirmLabel: "Send",
+    });
+    if (!ok) return;
+
+    setBulkSending(true);
+    let sent = 0;
+    let failed = 0;
+    for (const cert of selectedCerts) {
+      try {
+        const res = await fetch(`/api/certificates/${cert.id}/send-email`, { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          sent++;
+          setCertificates((prev) =>
+            prev.map((c) => (c.id === cert.id ? { ...c, email_sent: true, email_sent_at: data.email_sent_at } : c))
+          );
+        } else {
+          failed++;
+        }
+      } catch {
+        failed++;
+      }
+    }
+    setBulkSending(false);
+    setSelected([]);
+    toast(
+      failed === 0 ? `Sent ${sent} email${sent === 1 ? "" : "s"}.` : `Sent ${sent}, ${failed} failed. Try the failed ones again from their menu.`,
+      failed === 0 ? "success" : "error"
+    );
+    router.refresh();
   }
 
   async function revoke(cert: Certificate) {
@@ -242,6 +305,35 @@ export default function CertificateList({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <select
+          value={emailFilter}
+          onChange={(e) => {
+            setEmailFilter(e.target.value as typeof emailFilter);
+            setPage(1);
+          }}
+          className="rounded-xl border border-white/10 bg-ocean-900/60 px-3 py-2 text-sm text-white"
+        >
+          <option value="all">All email states</option>
+          <option value="not_sent">Not emailed yet</option>
+          <option value="sent">Emailed</option>
+          <option value="no_email">No email address</option>
+        </select>
+        {selected.length > 0 && (
+          <div className="flex items-center gap-3 text-sm">
+            <span className="text-slate-400">{selected.length} selected</span>
+            <button onClick={() => setSelected([])} className="text-slate-400 underline">Clear</button>
+            <button
+              onClick={sendSelected}
+              disabled={bulkSending}
+              className="btn-primary px-4 py-2 text-sm disabled:opacity-50"
+            >
+              {bulkSending ? "Sending..." : "Email selected"}
+            </button>
+          </div>
+        )}
+      </div>
+
       {filtered.length === 0 ? (
         <div className="glass-card p-10 text-center text-sm text-slate-400">Nothing matches that search.</div>
       ) : (
@@ -250,6 +342,9 @@ export default function CertificateList({
             <table className="min-w-full">
               <thead className="border-b border-ocean-700/50">
                 <tr className="text-left text-xs font-mono uppercase text-slate-500">
+                  <th className="w-10 px-4 py-3">
+                    <input type="checkbox" aria-label="Select all on this page" checked={allVisibleSelected} onChange={toggleVisible} />
+                  </th>
                   <th className="px-4 py-3">Recipient</th>
                   <th className="px-4 py-3">Certificate</th>
                   <th className="px-4 py-3">ID</th>
@@ -261,6 +356,9 @@ export default function CertificateList({
               <tbody>
                 {visible.map((cert) => (
                   <tr key={cert.id} className="border-b border-ocean-700/30 hover:bg-ocean-800/30">
+                    <td className="px-4 py-3">
+                      <input type="checkbox" aria-label={`Select ${cert.recipient_name}`} checked={selected.includes(cert.id)} onChange={() => toggle(cert.id)} />
+                    </td>
                     <td className="px-4 py-3">
                       <p className="text-sm font-medium text-white">{cert.recipient_name}</p>
                       <p className="text-xs text-slate-500">
@@ -293,7 +391,8 @@ export default function CertificateList({
             {visible.map((cert) => (
               <div key={cert.id} className="glass-card space-y-2 p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                  <input type="checkbox" aria-label={`Select ${cert.recipient_name}`} className="mt-1.5" checked={selected.includes(cert.id)} onChange={() => toggle(cert.id)} />
+                  <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-white">{cert.recipient_name}</p>
                     <p className="truncate text-xs text-slate-500">{cert.recipient_email || "No email"}</p>
                   </div>
