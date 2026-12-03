@@ -162,7 +162,7 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-xs font-mono uppercase tracking-wider text-teal-400">
-                          {v.label} · {v.fields.length} questions
+                          {v.label} · {v.fields.filter((f) => f.field_type !== "header").length} questions
                           {modeOf(v) === "multi_step" ? ` · ${steps.length} steps` : ""}
                         </p>
                         <p className="text-white font-semibold mt-1">{v.title}</p>
@@ -173,6 +173,15 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
 
                     {active && (
                       <div className="mt-4 pt-4 border-t border-ocean-700 space-y-3">
+                        {v.description && (
+                          <div>
+                            <p className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1">
+                              Introduction shown on the form
+                            </p>
+                            <p className="text-sm text-slate-300 leading-relaxed">{v.description}</p>
+                          </div>
+                        )}
+
                         <div className="flex flex-wrap gap-1.5 text-xs">
                           {[
                             modeOf(v) === "multi_step" ? "Multi step" : "Single page",
@@ -199,7 +208,15 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
                             <ul className="text-sm text-slate-300 space-y-0.5">
                               {v.fields
                                 .filter((f) => f.step === step)
-                                .map((f, i) => (
+                                .map((f, i) =>
+                                  f.field_type === "header" ? (
+                                    <li key={i} className="border-l-2 border-teal-500/60 pl-2 my-1">
+                                      <span className="text-white">{f.label}</span>
+                                      {f.help_text && (
+                                        <span className="block text-xs text-slate-500">{f.help_text}</span>
+                                      )}
+                                    </li>
+                                  ) : (
                                   <li key={i} className="flex gap-2">
                                     <span className="text-slate-600 w-16 flex-shrink-0 text-xs pt-0.5">
                                       {FIELD_TYPE_LABELS[f.field_type] ?? f.field_type}
@@ -209,7 +226,8 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
                                       {f.required && <span className="text-red-400"> *</span>}
                                     </span>
                                   </li>
-                                ))}
+                                  )
+                                )}
                             </ul>
                           </div>
                         ))}

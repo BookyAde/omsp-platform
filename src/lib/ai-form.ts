@@ -18,6 +18,7 @@ export const ALLOWED_FIELD_TYPES = [
   "file",
   "number",
   "url",
+  "header",
 ] as const;
 
 type FieldType = (typeof ALLOWED_FIELD_TYPES)[number];
@@ -45,6 +46,11 @@ const TYPE_ALIASES: Record<string, FieldType> = {
   number: "number",
   url: "url",
   link: "url",
+  section: "header",
+  heading: "header",
+  info: "header",
+  intro: "header",
+  title: "header",
   string: "text",
   datetime: "date",
   upload: "file",
@@ -82,13 +88,29 @@ export function normaliseGeneratedFields(fields: unknown) {
       options = cleaned.length > 0 ? cleaned : ["Option 1", "Option 2"];
     }
 
+    const isHeader = field_type === "header";
+    const isText = field_type === "text" || field_type === "textarea";
+    const whole = (v: unknown) => {
+      const n = Math.floor(Number(v));
+      return Number.isFinite(n) && n > 0 && n <= 100000 ? n : null;
+    };
+
+    let min_length = isText ? whole(raw?.min_length) : null;
+    const max_length = isText ? whole(raw?.max_length) : null;
+    if (min_length && max_length && min_length > max_length) min_length = null;
+
     return {
-      label: String(raw?.label ?? "").trim().slice(0, 200) || `Question ${index + 1}`,
+      label:
+        String(raw?.label ?? "").trim().slice(0, 200) ||
+        (isHeader ? "Section" : `Question ${index + 1}`),
       field_type,
-      placeholder: raw?.placeholder ? String(raw.placeholder).slice(0, 200) : null,
-      required: raw?.required === true,
+      placeholder: !isHeader && raw?.placeholder ? String(raw.placeholder).slice(0, 200) : null,
+      required: isHeader ? false : raw?.required === true,
       options,
       step: String(raw?.step ?? "").trim().slice(0, 100) || "General",
+      help_text: raw?.help_text ? String(raw.help_text).trim().slice(0, 600) || null : null,
+      min_length,
+      max_length,
     };
   });
 }
@@ -113,6 +135,9 @@ export interface AIField {
   placeholder: string | null;
   options: string[] | null;
   step: string;
+  help_text: string | null;
+  min_length: number | null;
+  max_length: number | null;
 }
 
 export interface AISuggestedField extends AIField {
@@ -167,22 +192,32 @@ const text = (value: unknown, max: number, fallback = "") =>
 export function normaliseBlueprint(raw: any, index: number): AIBlueprint | null {
   if (!raw || typeof raw !== "object") return null;
 
-  let fields = normaliseGeneratedFields(raw.fields).slice(0, 30) as AIField[];
-  if (fields.length < 2) return null;
+  let fields = normaliseGeneratedFields(raw.fields).slice(0, 40) as AIField[];
+  const questions = fields.filter((f) => f.field_type !== "header");
+  if (questions.length < 2) return null;
+
+  // Keep each step's questions together, in the order the steps first appear.
+  const order: string[] = [];
+  for (const f of fields) if (!order.includes(f.step)) order.push(f.step);
+  fields = order.flatMap((name) => fields.filter((f) => f.step === name));
 
   // Approval emails and the duplicate check both need an email question.
   if (!fields.some((f) => f.field_type === "email")) {
+    const at = fields.findIndex((f) => f.field_type !== "header");
     fields = [
-      fields[0],
+      ...fields.slice(0, at + 1),
       {
         label: "Email Address",
         field_type: "email",
         required: true,
         placeholder: "you@example.com",
         options: null,
-        step: fields[0].step,
+        step: fields[at].step,
+        help_text: null,
+        min_length: null,
+        max_length: null,
       },
-      ...fields.slice(1),
+      ...fields.slice(at + 1),
     ];
   }
 
@@ -190,6 +225,29 @@ export function normaliseBlueprint(raw: any, index: number): AIBlueprint | null 
   // page and multi step at any time. The AI only suggests a layout.
   const steps = new Set(fields.map((f) => f.step));
   const wantsSteps = raw.form_mode === "multi_step" && steps.size > 1;
+
+  // Every step opens with a header block, even if the AI forgot one.
+  if (steps.size > 1) {
+    const withHeader: AIField[] = [];
+    for (const name of order) {
+      const group = fields.filter((f) => f.step === name);
+      if (group[0]?.field_type !== "header") {
+        withHeader.push({
+          label: name,
+          field_type: "header",
+          required: false,
+          placeholder: null,
+          options: null,
+          step: name,
+          help_text: null,
+          min_length: null,
+          max_length: null,
+        });
+      }
+      withHeader.push(...group);
+    }
+    fields = withHeader;
+  }
 
   const title = text(raw.title, 200, "Untitled form");
   const ids = ["quick", "standard", "detailed"];
@@ -257,8 +315,10 @@ export function normaliseSuggestions(raw: any): AISuggestedField[] {
   const list = Array.isArray(raw?.suggestions) ? raw.suggestions : [];
   const fields = normaliseGeneratedFields(list.slice(0, 8));
 
-  return fields.map((field, i) => ({
-    ...(field as AIField),
-    reason: text(list[i]?.reason, 200),
-  }));
+  return fields
+    .map((field, i) => ({
+      ...(field as AIField),
+      reason: text(list[i]?.reason, 200),
+    }))
+    .filter((f) => f.field_type !== "header");
 }

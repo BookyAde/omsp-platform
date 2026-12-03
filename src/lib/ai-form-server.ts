@@ -56,8 +56,9 @@ export async function generateJson(prompt: string, maxTokens = 8192) {
 const CONTEXT = `You design forms for OMSP, the Organization of Marine Science Professionals, a community in Nigeria for marine science students and early-career professionals. Their forms cover membership, programmes and workshops, event registration, mentorship, research grants and volunteering.`;
 
 const FIELD_RULES = `Question rules:
-- "field_type" must be exactly one of: ${ALLOWED_FIELD_TYPES.join(", ")}. Use "select" for a dropdown. Never invent another type.
+- "field_type" must be exactly one of: ${ALLOWED_FIELD_TYPES.filter((t) => t !== "header").join(", ")}. Use "select" for a dropdown. Never invent another type.
 - Every select, radio and checkbox question needs an "options" array of 3 to 8 short choices. Other types use null.
+- Use "number" for counts and amounts, and "url" for website, LinkedIn, ORCID or portfolio links.
 - Use "email" for email addresses, "phone" for phone numbers, "date" for dates, "file" for uploads (CVs, certificates).
 - Ask only what is needed. Put easy questions first. Mark a question required only if the form cannot be processed without it.
 - Write labels as plain questions or short nouns, with no numbering.`;
@@ -85,7 +86,8 @@ Design THREE different versions of this form so the admin can choose. Return JSO
       "theme": "classic",
       "deadline": null,
       "fields": [
-        { "label": "Full Name", "field_type": "text", "required": true, "placeholder": "Your full name", "options": null, "step": "General" }
+        { "label": "Personal Details", "field_type": "header", "required": false, "placeholder": null, "options": null, "step": "Personal Details", "help_text": "Tell us who you are. This takes about a minute." },
+        { "label": "Full Name", "field_type": "text", "required": true, "placeholder": "Your full name", "options": null, "step": "Personal Details", "help_text": "As it appears on your certificates", "min_length": null, "max_length": null }
       ],
       "approval_email_subject": "...",
       "approval_email_message": "Hello {{name}}, ...",
@@ -99,6 +101,12 @@ The three versions differ in depth:
 1. id "quick", label "Quick": at most 6 questions.
 2. id "standard", label "Standard": 8 to 12 questions.
 3. id "detailed", label "Detailed": 12 to 20 questions.
+
+Sections and headers:
+- Every question belongs to a named section ("step"). Put each question in the section that matches its topic. General questions such as "How did you hear about us?" go in the first section, or in the last one if it holds a closing or personal-details step. Never put a question under a section it does not belong to, for example not under "Supporting Documents" unless it asks for a document.
+- Start every section with one field of "field_type": "header". Its "label" is the section heading and its "help_text" is one short, friendly line telling people what the section is for. A header is not a question: required false, options null. Do not count headers toward the question totals above.
+- Use "help_text" on any other question that people may find unclear (for example the format wanted, or what to include). Skip it where the label is obvious.
+- For free-text answers where length matters (a project summary, a motivation statement) set "min_length" and "max_length" in characters, such as 150 and 800. Leave them null elsewhere.
 
 Always group questions into named sections ("step"), such as "Personal Details", "Education", "Experience", "Documents". Quick may use one or two sections, the others 2 to 5. The admin chooses later whether sections show as one page or as separate steps, so form_mode is only your suggestion: pick whichever suits the form, whatever its length. A long form can be a single page and a short one can be multi step.
 

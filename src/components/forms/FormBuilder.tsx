@@ -404,9 +404,9 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
         step: f.step,
         accepted_types: [],
         max_size_mb: 5,
-        help_text: null,
-        min_length: null,
-        max_length: null,
+        help_text: f.help_text,
+        min_length: f.min_length,
+        max_length: f.max_length,
       }))
     );
 
@@ -429,9 +429,9 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
         step: f.step || "General",
         accepted_types: [],
         max_size_mb: 5,
-        help_text: null,
-        min_length: null,
-        max_length: null,
+        help_text: f.help_text,
+        min_length: f.min_length,
+        max_length: f.max_length,
       },
     ]);
   };
