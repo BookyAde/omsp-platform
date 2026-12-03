@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import FormBuilder from "@/components/forms/FormBuilder";
+import { PageHeader, BackLink } from "@/components/admin/ui";
 
 export default function EditFormPage() {
   const params = useParams();
@@ -112,10 +113,7 @@ export default function EditFormPage() {
 
   return (
     <div>
-      <div className="admin-page-header">
-        <h1 className="admin-page-title">Edit Form</h1>
-        <p className="admin-page-subtitle">Update form details and fields</p>
-      </div>
+      <PageHeader title="Edit form" subtitle="Update details, fields, steps and settings." actions={<BackLink href="/admin/forms" label="All forms" />} />
 
       <FormBuilder initialData={initialData} />
     </div>

@@ -5,6 +5,7 @@ import { sortReviewsNewestFirst } from "@/lib/ai-review";
 import SubmissionsClient from "./SubmissionsClient";
 import SubmissionsOverview from "./SubmissionsOverview";
 import type { Form } from "@/types";
+import { PageHeader, BackLink } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -125,14 +126,7 @@ export default async function SubmissionsPage({ searchParams }: PageProps) {
 
     return (
       <div className="space-y-8">
-        <div className="admin-page-header">
-          <div>
-            <h1 className="admin-page-title text-4xl font-semibold tracking-tight">Submissions</h1>
-            <p className="text-muted-foreground text-lg">
-              Manage all form submissions • {totalSubmissions} total
-            </p>
-          </div>
-        </div>
+        <PageHeader title="Submissions" subtitle={`Review applications across all forms. ${totalSubmissions} total.`} />
 
         <SubmissionsOverview forms={formsWithCounts} />
       </div>

@@ -1,5 +1,7 @@
 // src/app/admin/(protected)/broadcasts/page.tsx
 import Link from "next/link";
+import { buttonClass, PageHeader } from "@/components/admin/ui";
+import Icon from "@/components/admin/Icon";
 import BroadcastHistoryClient from "./BroadcastHistoryClient";
 import { createAdminClient, createServerSupabaseClient } from "@/lib/supabase";
 
@@ -63,25 +65,17 @@ export default async function BroadcastsListPage() {
 
   return (
     <div>
-      <div className="admin-page-header flex items-start justify-between gap-4">
-        <div>
-          <h1 className="admin-page-title">Broadcast Emails</h1>
-          <p className="admin-page-subtitle">
-            View past broadcasts and create new ones.
-          </p>
-        </div>
-        <Link
-          href="/admin/broadcasts/new"
-          className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
-        >
-          + New Broadcast
-        </Link>
-      </div>
+      <PageHeader
+        title="Broadcast emails"
+        subtitle="Past broadcasts and delivery results. Start a new one any time."
+        actions={
+          <Link href="/admin/broadcasts/new" className={buttonClass("primary")}>
+            <Icon name="plus" className="h-4 w-4" /> New broadcast
+          </Link>
+        }
+      />
 
-      <div className="mt-8">
-        <h2 className="mb-3 font-mono text-sm uppercase tracking-wider text-slate-500">
-          Recent Broadcasts
-        </h2>
+      <div>
         <BroadcastHistoryClient broadcasts={formattedBroadcasts} />
       </div>
     </div>

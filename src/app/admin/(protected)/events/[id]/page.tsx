@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { PageHeader, BackLink } from "@/components/admin/ui";
 import EventForm from "@/components/forms/EventForm";
 import { createServerSupabaseClient } from "@/lib/supabase";
 import type { Event } from "@/types";
@@ -27,16 +28,8 @@ export default async function EditEventPage({
     .order("created_at", { ascending: false });
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="admin-page-title">
-          Manage Event
-        </h1>
-
-        <p className="admin-page-subtitle">
-          Edit event details, image, QR code, visibility and registration link.
-        </p>
-      </div>
+    <div>
+      <PageHeader title="Manage event" subtitle="Edit details, image, QR code, visibility and the registration link." actions={<BackLink href="/admin/events" label="All events" />} />
 
       <EventForm
         event={event as Event}

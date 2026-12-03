@@ -13,6 +13,8 @@ import {
   type SeasonalThemeId,
   type ThemeWindow,
 } from "@/lib/seasonal";
+import { useAdminKit } from "@/components/admin/AdminKit";
+import { Button, PageHeader } from "@/components/admin/ui";
 
 const MONTHS = [
   "January",
@@ -120,13 +122,12 @@ function DateSelect({
 }
 
 export default function AdminSeasonalPage() {
+  const { toast } = useAdminKit();
   const [settings, setSettings] = useState<SeasonalSettings>(
     DEFAULT_SEASONAL_SETTINGS
   );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -166,7 +167,6 @@ export default function AdminSeasonalPage() {
     value: SeasonalSettings[K]
   ) {
     setSettings((prev) => ({ ...prev, [key]: value }));
-    setNotice("");
   }
 
   function updateTheme(id: SeasonalThemeId, patch: Partial<ThemeWindow>) {
@@ -174,14 +174,11 @@ export default function AdminSeasonalPage() {
       ...prev,
       themes: { ...prev.themes, [id]: { ...prev.themes[id], ...patch } },
     }));
-    setNotice("");
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    setError("");
-    setNotice("");
 
     try {
       const res = await fetch("/api/site-settings/seasonal", {
@@ -193,12 +190,12 @@ export default function AdminSeasonalPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data?.error || data?.message || "Could not save.");
+        toast(data?.error || data?.message || "Could not save.", "error");
         return;
       }
 
       setSettings(data);
-      setNotice("Saved. The public site picks it up within a few minutes.");
+      toast("Saved. The public site picks it up within a few minutes.", "success");
     } finally {
       setSaving(false);
     }
@@ -206,16 +203,7 @@ export default function AdminSeasonalPage() {
 
   return (
     <div className="space-y-8">
-      <div className="rounded-2xl bg-gradient-to-r from-ocean-800 to-ocean-800/50 border border-ocean-700/50 px-7 py-6">
-        <h2 className="font-display text-xl font-bold text-white">
-          Seasonal Theme
-        </h2>
-
-        <p className="text-slate-400 text-sm mt-1">
-          Christmas runs through December and the New Year theme takes over
-          after it. Let them follow their dates, or switch one on yourself.
-        </p>
-      </div>
+      <PageHeader title="Seasonal Theme" subtitle="Christmas runs through December and the New Year theme takes over after it. Let them follow their dates, or switch one on yourself." />
 
       {loading ? (
         <p className="text-sm text-slate-400">Loading...</p>
@@ -383,26 +371,7 @@ export default function AdminSeasonalPage() {
               </p>
             </div>
 
-            {(error || notice) && (
-              <div
-                role="status"
-                className={`rounded-xl border px-4 py-3 text-sm ${
-                  error
-                    ? "border-red-400/30 bg-red-400/10 text-red-300"
-                    : "border-teal-400/30 bg-teal-400/10 text-teal-300"
-                }`}
-              >
-                {error || notice}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="btn-primary w-full justify-center py-3 disabled:opacity-60"
-            >
-              {saving ? "Saving..." : "Save settings"}
-            </button>
+            <Button type="submit" variant="primary" loading={saving} className="w-full">Save settings</Button>
 
             <p className="text-xs leading-5 text-slate-500">
               The theme only appears on public pages. The admin area is never

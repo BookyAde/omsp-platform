@@ -4,6 +4,7 @@
 import { notFound, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { PageHeader, BackLink } from "@/components/admin/ui";
 
 type Broadcast = {
   id: string;
@@ -113,12 +114,7 @@ export default function BroadcastViewPage({ params }: { params: { id: string } }
 
   return (
     <div>
-      <div className="admin-page-header mb-6">
-        <h1 className="admin-page-title">Broadcast Details</h1>
-        <p className="admin-page-subtitle">
-          View complete information about this sent broadcast.
-        </p>
-      </div>
+      <PageHeader title="Broadcast details" subtitle="Full information about this sent broadcast." actions={<BackLink href="/admin/broadcasts" label="All broadcasts" />} />
 
       <div className="glass-card p-6 space-y-4">
         <div>

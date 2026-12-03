@@ -2,7 +2,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
-import { useAdminKit } from "@/components/admin/AdminKit";
+import { StatusBadge, useAdminKit } from "@/components/admin/AdminKit";
+import Icon from "@/components/admin/Icon";
+import { BackLink, Button, buttonClass, PageHeader } from "@/components/admin/ui";
 
 type Certificate = {
   id: string;
@@ -18,6 +20,8 @@ type Certificate = {
   verification_url: string;
   qr_code_data_url: string;
   pdf_url?: string | null;
+  email_sent?: boolean | null;
+  email_sent_at?: string | null;
 };
 
 // Child component that receives a guaranteed non‑null certificate
@@ -65,72 +69,93 @@ function CertificateDetail({ cert }: { cert: Certificate }) {
     }
   }
 
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(cert.verification_url);
+      toast("Verification link copied.", "success");
+    } catch {
+      toast("Could not copy the link.", "error");
+    }
+  }
+
+  const rows: [string, React.ReactNode][] = [
+    ["Recipient", cert.recipient_name],
+    ["Email", cert.recipient_email || "None on record"],
+    ["Certificate", cert.certificate_title || cert.certificate_type],
+    ["Programme", cert.programme_title || "Not set"],
+    ["Issued", new Date(cert.issue_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })],
+    ...(cert.expiry_date
+      ? ([["Expires", new Date(cert.expiry_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })]] as [string, React.ReactNode][])
+      : []),
+  ];
+
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="admin-page-header mb-6">
-        <h1 className="admin-page-title">Certificate Details</h1>
-        <p className="admin-page-subtitle">{cert.certificate_id}</p>
-      </div>
-      <div className="glass-card p-6 space-y-4">
-        <div>
-          <label className="text-xs uppercase tracking-wider text-slate-500">Recipient</label>
-          <p className="text-white text-lg mt-1">{cert.recipient_name}</p>
+    <div className="mx-auto max-w-5xl">
+      <PageHeader
+        title={cert.recipient_name}
+        subtitle={cert.certificate_id}
+        actions={
+          <>
+            <StatusBadge status={cert.status} />
+            <BackLink href="/admin/certificates" label="All certificates" />
+          </>
+        }
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-white/10 bg-ocean-900/60 p-6">
+            <dl className="divide-y divide-white/5">
+              {rows.map(([k, v]) => (
+                <div key={k} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-6">
+                  <dt className="w-32 shrink-0 text-xs uppercase tracking-wide text-slate-500">{k}</dt>
+                  <dd className="text-sm text-slate-100">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section className="rounded-2xl border border-white/10 bg-ocean-900/60 p-6">
+            <h3 className="mb-3 text-sm font-semibold text-white">Actions</h3>
+            <div className="flex flex-wrap gap-2">
+              <a href={`/api/certificates/${cert.id}/pdf`} download className={buttonClass("primary")}>
+                <Icon name="upload" className="h-4 w-4 rotate-180" /> Download PDF
+              </a>
+              <Button icon="send" onClick={resendEmail} disabled={!cert.recipient_email || !cert.pdf_url}>
+                {cert.email_sent ? "Resend email" : "Send email"}
+              </Button>
+              <Button variant="warning" onClick={handleRevoke} disabled={cert.status === "revoked"}>
+                Revoke
+              </Button>
+              <Button variant="danger" icon="trash" onClick={handleDelete}>
+                Delete
+              </Button>
+            </div>
+            {cert.email_sent && (
+              <p className="mt-3 text-xs text-slate-500">
+                Emailed
+                {cert.email_sent_at ? ` on ${new Date(cert.email_sent_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}.
+              </p>
+            )}
+            {!cert.pdf_url && <p className="mt-3 text-xs text-amber-300">No stored PDF, so emailing is off. Download still works.</p>}
+          </section>
         </div>
-        <div>
-          <label className="text-xs uppercase tracking-wider text-slate-500">Email</label>
-          <p className="mt-1">{cert.recipient_email || "—"}</p>
-        </div>
-        <div>
-          <label className="text-xs uppercase tracking-wider text-slate-500">Title</label>
-          <p className="mt-1">{cert.certificate_title || cert.certificate_type}</p>
-        </div>
-        <div>
-          <label className="text-xs uppercase tracking-wider text-slate-500">Programme</label>
-          <p className="mt-1">{cert.programme_title || "—"}</p>
-        </div>
-        <div>
-          <label className="text-xs uppercase tracking-wider text-slate-500">Issue Date</label>
-          <p className="mt-1">{new Date(cert.issue_date).toLocaleDateString()}</p>
-        </div>
-        {cert.expiry_date && (
-          <div>
-            <label className="text-xs uppercase tracking-wider text-slate-500">Expiry Date</label>
-            <p className="mt-1">{new Date(cert.expiry_date).toLocaleDateString()}</p>
+
+        <aside className="space-y-4 self-start rounded-2xl border border-white/10 bg-ocean-900/60 p-6 text-center">
+          {cert.qr_code_data_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cert.qr_code_data_url} alt="Verification QR code" className="mx-auto h-40 w-40 rounded-lg bg-white p-2" />
+          )}
+          <p className="text-xs text-slate-400">Scan to verify this certificate</p>
+          <div className="flex flex-col gap-2">
+            <Button icon="link" onClick={copyLink}>
+              Copy verify link
+            </Button>
+            <a href={cert.verification_url} target="_blank" rel="noreferrer" className={buttonClass("ghost")}>
+              <Icon name="external" className="h-4 w-4" /> Open public page
+            </a>
           </div>
-        )}
-        <div>
-          <label className="text-xs uppercase tracking-wider text-slate-500">Status</label>
-          <p className="mt-1 capitalize">{cert.status}</p>
-        </div>
-        <div>
-          <label className="text-xs uppercase tracking-wider text-slate-500">Verification URL</label>
-          <a href={cert.verification_url} target="_blank" rel="noreferrer" className="text-cyan-400 break-all mt-1 inline-block">
-            {cert.verification_url}
-          </a>
-        </div>
-        {cert.qr_code_data_url && (
-          <div>
-            <label className="text-xs uppercase tracking-wider text-slate-500">QR Code</label>
-            <img src={cert.qr_code_data_url} alt="QR Code" className="w-32 h-32 mt-2" />
-          </div>
-        )}
-        <div className="flex flex-wrap gap-3 pt-4">
-          <a href={`/api/certificates/${cert.id}/pdf`} download className="btn-primary">
-            Download PDF
-          </a>
-          <button onClick={resendEmail} disabled={!cert.recipient_email || !cert.pdf_url} className="btn-secondary disabled:opacity-50">
-            Send Email
-          </button>
-          <button onClick={handleRevoke} disabled={cert.status === "revoked"} className="border border-amber-500 text-amber-400 px-4 py-2 rounded disabled:opacity-50">
-            Revoke
-          </button>
-          <button onClick={handleDelete} className="border border-red-500 text-red-400 px-4 py-2 rounded">
-            Delete
-          </button>
-          <Link href="/admin/certificates" className="border border-white/20 px-4 py-2 rounded">
-            Back to Certificates
-          </Link>
-        </div>
+        </aside>
       </div>
     </div>
   );

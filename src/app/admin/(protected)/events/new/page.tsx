@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase";
+import { PageHeader, BackLink } from "@/components/admin/ui";
 import EventForm from "@/components/forms/EventForm";
 
 async function getPublishedForms() {
@@ -15,10 +16,7 @@ export default async function NewEventPage() {
   const publishedForms = await getPublishedForms();
   return (
     <div>
-      <div className="admin-page-header">
-        <h1 className="admin-page-title">Create Event</h1>
-        <p className="admin-page-subtitle">Add a new OMSP event to the public calendar.</p>
-      </div>
+      <PageHeader title="Create event" subtitle="Add a new OMSP event to the public calendar." actions={<BackLink href="/admin/events" label="All events" />} />
       <EventForm publishedForms={publishedForms as any} />
     </div>
   );

@@ -1,6 +1,7 @@
 // src/app/admin/(protected)/broadcasts/new/page.tsx
 import NewBroadcastWrapper from "./NewBroadcastWrapper";
 import { createServerSupabaseClient, createAdminClient } from "@/lib/supabase";
+import { PageHeader, BackLink } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -29,12 +30,7 @@ export default async function NewBroadcastPage() {
 
   return (
     <div>
-      <div className="admin-page-header mb-4">
-        <h1 className="admin-page-title">Create New Broadcast</h1>
-        <p className="admin-page-subtitle">
-          Compose and send an email to your selected audience.
-        </p>
-      </div>
+      <PageHeader title="New broadcast" subtitle="Compose and send an email to your selected audience." actions={<BackLink href="/admin/broadcasts" label="All broadcasts" />} />
 
       <NewBroadcastWrapper forms={forms} users={users} />
     </div>

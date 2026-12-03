@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase";
 import { useAdminKit } from "@/components/admin/AdminKit";
 import Icon from "@/components/admin/Icon";
-import { Button, Drawer, EmptyState, Field, IconButton, TextInput } from "@/components/admin/ui";
+import { Button, Drawer, EmptyState, Field, IconButton, PageHeader, TextInput } from "@/components/admin/ui";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -205,42 +205,25 @@ export default function AdminTeamPage() {
   // ─── RENDER ────────────────────────────────────────────────────────────────
 
   return (
-    <main className="space-y-8 max-w-6xl mx-auto">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-white">Team Management</h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Manage public profiles and system administrator access.
-          </p>
-        </div>
+    <main className="mx-auto max-w-6xl space-y-6">
+      <PageHeader title="Team" subtitle="Public team profiles and system administrator access." />
 
-        {/* Tab Switcher */}
-        <div className="flex bg-slate-900 border border-white/10 rounded-lg p-1">
+      <div className="inline-flex rounded-xl border border-white/10 bg-ocean-900/60 p-1">
+        {([
+          ["team", "Public team"],
+          ["admins", "Active admins"],
+          ["revoked", "Revoked"],
+        ] as const).map(([key, label]) => (
           <button
-            onClick={() => setActiveTab("team")}
-            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-              activeTab === "team" ? "bg-teal-500 text-slate-950" : "text-slate-400 hover:text-white"
+            key={key}
+            onClick={() => setActiveTab(key)}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+              activeTab === key ? "bg-teal-500 text-ocean-950" : "text-slate-400 hover:text-white"
             }`}
           >
-            Public Team
+            {label}
           </button>
-          <button
-            onClick={() => setActiveTab("admins")}
-            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-              activeTab === "admins" ? "bg-teal-500 text-slate-950" : "text-slate-400 hover:text-white"
-            }`}
-          >
-            Active Admins
-          </button>
-          <button
-            onClick={() => setActiveTab("revoked")}
-            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-              activeTab === "revoked" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"
-            }`}
-          >
-            Revoked
-          </button>
-        </div>
+        ))}
       </div>
 
       {/* ─── PUBLIC TEAM TAB ─── */}

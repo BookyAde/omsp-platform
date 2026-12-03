@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 import Icon, { type IconName } from "./Icon";
 
@@ -236,5 +237,14 @@ export function EmptyState({
       {message && <p className="mx-auto mt-1 max-w-sm text-sm text-slate-400">{message}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
+  );
+}
+
+export function BackLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className={buttonClass("ghost", "sm")}>
+      <Icon name="chevronRight" className="h-3.5 w-3.5 rotate-180" />
+      {label}
+    </Link>
   );
 }

@@ -36,7 +36,7 @@ export type DashboardData = {
     certificates_total: number;
     certificates_this_month: number;
     status_counts: { pending: number; approved: number; rejected: number };
-    upcoming_events: { id: string; title: string; event_date: string; location_type: string }[];
+    upcoming_events: { id: string; title: string; event_date: string; attendance_type: string }[];
     review_queue: { id: string; form_title: string; submitted_at: string }[];
     open_forms: {
       id: string;
@@ -437,7 +437,7 @@ export default function DashboardView({ data }: { data: DashboardData }) {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-white">{e.title}</p>
                       <p className="text-xs capitalize text-slate-500">
-                        {e.location_type.replace("_", " ")} · in {Math.max(daysUntil(e.event_date), 0)} days
+                        {e.attendance_type} · in {Math.max(daysUntil(e.event_date), 0)} days
                       </p>
                     </div>
                   </li>

@@ -8,16 +8,9 @@ import {
   type PolicyDocument,
   type PolicyType,
 } from "@/lib/policy-meta";
-import { useAdminKit } from "@/components/admin/AdminKit";
+import { StatusBadge, useAdminKit } from "@/components/admin/AdminKit";
+import { Button, Drawer, EmptyState, Field, PageHeader, Select, TextInput } from "@/components/admin/ui";
 
-const inputClass =
-  "mt-2 w-full rounded-xl border border-ocean-700 bg-ocean-950/70 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-teal-400/70";
-
-const STATUS_STYLES: Record<PolicyDocument["status"], string> = {
-  published: "border-teal-400/20 bg-teal-400/10 text-teal-400",
-  draft: "border-yellow-400/20 bg-yellow-400/10 text-yellow-300",
-  archived: "border-slate-500/30 bg-slate-500/10 text-slate-400",
-};
 
 function formatDate(value: string | null) {
   if (!value) return "";
@@ -33,9 +26,8 @@ export default function AdminPoliciesPage() {
   const [docs, setDocs] = useState<PolicyDocument[]>([]);
   const [fetching, setFetching] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<PolicyDocument | null>(null);
 
   const [policyType, setPolicyType] = useState<PolicyType>("privacy");
@@ -69,13 +61,11 @@ export default function AdminPoliciesPage() {
     return map;
   }, [docs]);
 
-  async function handleUpload(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setNotice("");
+  async function handleUpload(e?: React.FormEvent) {
+    e?.preventDefault();
 
     if (!file || !version.trim()) {
-      setError("Add a version label and choose a Word (.docx) file.");
+      toast("Add a version label and choose a Word (.docx) file.", "error");
       return;
     }
 
@@ -96,14 +86,15 @@ export default function AdminPoliciesPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data?.error || data?.message || "Upload failed.");
+        toast(data?.error || data?.message || "Upload failed.", "error");
         return;
       }
 
-      setNotice("Saved as a draft. Preview it, then publish when it looks right.");
+      toast("Saved as a draft. Preview it, then publish when it looks right.", "success");
       setVersion("");
       setFile(null);
       setFileKey((k) => k + 1);
+      setUploadOpen(false);
       await load();
       setPreview(data as PolicyDocument);
     } finally {
@@ -124,8 +115,6 @@ export default function AdminPoliciesPage() {
     }
 
     setBusyId(id);
-    setError("");
-    setNotice("");
 
     try {
       const res = await fetch(`/api/policies/${id}`, {
@@ -137,12 +126,12 @@ export default function AdminPoliciesPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data?.error || data?.message || "Action failed.");
+        toast(data?.error || data?.message || "Action failed.", "error");
         return;
       }
 
       setPreview(null);
-      setNotice(action === "publish" ? "Published and live." : "Archived.");
+      toast(action === "publish" ? "Published and live." : "Archived.", "success");
       await load();
     } finally {
       setBusyId(null);
@@ -153,14 +142,13 @@ export default function AdminPoliciesPage() {
     if (!(await confirm({ title: "Delete this draft?", confirmLabel: "Delete", tone: "danger" }))) return;
 
     setBusyId(id);
-    setError("");
 
     try {
       const res = await fetch(`/api/policies/${id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data?.error || data?.message || "Delete failed.");
+        toast(data?.error || data?.message || "Delete failed.", "error");
         return;
       }
 
@@ -172,18 +160,12 @@ export default function AdminPoliciesPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="rounded-2xl bg-gradient-to-r from-ocean-800 to-ocean-800/50 border border-ocean-700/50 px-7 py-6">
-        <h2 className="font-display text-xl font-bold text-white">
-          Policies & Legal
-        </h2>
-
-        <p className="text-slate-400 text-sm mt-1">
-          Upload your Privacy Policy, Cookie Policy and Terms of Use as Word
-          files. Headings, lists and tables carry over, and the public pages
-          update as soon as you publish.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Policies & Legal"
+        subtitle="Upload your Privacy Policy, Cookie Policy and Terms of Use as Word files. Headings, lists and tables carry over, and the public pages update as soon as you publish."
+        actions={<Button variant="primary" icon="upload" onClick={() => setUploadOpen(true)}>Upload new version</Button>}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {POLICY_TYPES.map((type) => {
@@ -225,101 +207,8 @@ export default function AdminPoliciesPage() {
         })}
       </div>
 
-      {(error || notice) && (
-        <div
-          role="status"
-          className={`rounded-xl border px-4 py-3 text-sm ${
-            error
-              ? "border-red-400/30 bg-red-400/10 text-red-300"
-              : "border-teal-400/30 bg-teal-400/10 text-teal-300"
-          }`}
-        >
-          {error || notice}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <form
-          onSubmit={handleUpload}
-          className="xl:col-span-1 rounded-2xl border border-ocean-700/50 bg-ocean-900/60 p-6 space-y-5 self-start"
-        >
-          <div>
-            <h3 className="font-display text-lg font-semibold text-white">
-              Upload New Version
-            </h3>
-            <p className="text-xs text-slate-400 mt-1">
-              Saved as a draft first, so nothing goes live by accident.
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-300">
-              Policy
-            </label>
-            <select
-              className={inputClass}
-              value={policyType}
-              onChange={(e) => setPolicyType(e.target.value as PolicyType)}
-            >
-              {POLICY_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {POLICY_META[type].label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-300">
-              Version label
-            </label>
-            <input
-              className={inputClass}
-              value={version}
-              onChange={(e) => setVersion(e.target.value)}
-              placeholder="v1.0 or December 2026"
-              maxLength={40}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-300">
-              Effective date
-            </label>
-            <input
-              type="date"
-              className={inputClass}
-              value={effectiveDate}
-              onChange={(e) => setEffectiveDate(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-300">
-              Word document (.docx)
-            </label>
-            <input
-              key={fileKey}
-              type="file"
-              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="mt-2 block w-full text-sm text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-500/20 file:px-4 file:py-2 file:text-sm file:font-medium file:text-teal-300 hover:file:bg-teal-500/30"
-            />
-            <p className="mt-2 text-xs text-slate-500">
-              Up to 5MB. Images in the document are skipped.
-            </p>
-          </div>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="btn-primary w-full justify-center py-3 disabled:opacity-60"
-          >
-            {saving ? "Converting..." : "Upload as draft"}
-          </button>
-        </form>
-
-        <div className="xl:col-span-2 rounded-2xl border border-ocean-700/50 bg-ocean-900/60 p-6">
+      <div className="grid grid-cols-1 gap-6">
+        <div className="rounded-2xl border border-ocean-700/50 bg-ocean-900/60 p-6">
           <h3 className="font-display text-lg font-semibold text-white mb-4">
             All Versions
           </h3>
@@ -327,9 +216,7 @@ export default function AdminPoliciesPage() {
           {fetching ? (
             <p className="text-sm text-slate-400">Loading...</p>
           ) : docs.length === 0 ? (
-            <p className="text-sm text-slate-400">
-              No policies uploaded yet. Start with your Privacy Policy.
-            </p>
+            <EmptyState icon="shield" title="No policies uploaded yet" message="Start with your Privacy Policy." action={<Button variant="primary" icon="upload" onClick={() => setUploadOpen(true)}>Upload new version</Button>} />
           ) : (
             <ul className="divide-y divide-ocean-800/70">
               {docs.map((doc) => (
@@ -345,13 +232,7 @@ export default function AdminPoliciesPage() {
                       <span className="font-mono text-xs text-slate-400">
                         {doc.version}
                       </span>
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-mono ${
-                          STATUS_STYLES[doc.status]
-                        }`}
-                      >
-                        {doc.status}
-                      </span>
+                      <StatusBadge status={doc.status === "archived" ? "draft" : doc.status} />
                     </div>
 
                     <p className="mt-1 text-xs text-slate-500 truncate">
@@ -409,50 +290,70 @@ export default function AdminPoliciesPage() {
         </div>
       </div>
 
-      {preview && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ocean-950/80 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Policy preview"
-        >
-          <div className="my-8 w-full max-w-3xl rounded-2xl border border-ocean-700/60 bg-ocean-900 p-6 sm:p-8">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold text-white">
-                  {POLICY_META[preview.policy_type].label} · {preview.version}
-                </p>
-                <p className="text-xs text-slate-500">
-                  Preview of how it will look on the site
-                </p>
-              </div>
-
-              <div className="flex gap-2">
-                {preview.status !== "published" && (
-                  <button
-                    type="button"
-                    disabled={busyId === preview.id}
-                    onClick={() => act(preview.id, "publish")}
-                    className="btn-primary px-4 py-2 text-sm disabled:opacity-60"
-                  >
-                    Publish
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setPreview(null)}
-                  className="rounded-lg border border-ocean-700 px-4 py-2 text-sm text-slate-200 hover:border-teal-400/50"
-                >
-                  Close
-                </button>
-              </div>
+      <Drawer
+        open={!!preview}
+        onClose={() => setPreview(null)}
+        title={preview ? `${POLICY_META[preview.policy_type].label} · ${preview.version}` : ""}
+        subtitle="Preview of how it will look on the site"
+        width="max-w-4xl"
+        footer={
+          preview && (
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setPreview(null)}>Close</Button>
+              {preview.status !== "published" && (
+                <Button variant="primary" loading={busyId === preview.id} onClick={() => act(preview.id, "publish")}>
+                  Publish
+                </Button>
+              )}
             </div>
+          )
+        }
+      >
+        {preview && <PolicyContent doc={preview} />}
+      </Drawer>
 
-            <PolicyContent doc={preview} />
+      <Drawer
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        title="Upload new version"
+        subtitle="Saved as a draft first, so nothing goes live by accident."
+        width="max-w-lg"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => setUploadOpen(false)}>Cancel</Button>
+            <Button variant="primary" icon="upload" loading={saving} onClick={handleUpload}>
+              Upload as draft
+            </Button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <form onSubmit={handleUpload} className="space-y-5">
+          <Field label="Policy">
+            <Select value={policyType} onChange={(e) => setPolicyType(e.target.value as PolicyType)}>
+              {POLICY_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {POLICY_META[type].label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Version label">
+            <TextInput value={version} onChange={(e) => setVersion(e.target.value)} placeholder="v1.0 or December 2026" maxLength={40} />
+          </Field>
+          <Field label="Effective date">
+            <TextInput type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+          </Field>
+          <Field label="Word document (.docx)" hint="Up to 5MB. Images in the document are skipped.">
+            <input
+              key={fileKey}
+              type="file"
+              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="block w-full text-sm text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-500/20 file:px-4 file:py-2 file:text-sm file:font-medium file:text-teal-300"
+            />
+          </Field>
+        </form>
+      </Drawer>
     </div>
   );
 }

@@ -73,7 +73,8 @@ export async function GET() {
     supabase.from("certificates").select("id", { count: "exact", head: true }).gte("created_at", monthStart),
     supabase
       .from("events")
-      .select("id, title, event_date, location_type")
+      .select("id, title, event_date, attendance_type")
+      .eq("status", "published")
       .gte("event_date", now)
       .order("event_date", { ascending: true })
       .limit(4),
@@ -207,7 +208,7 @@ export async function GET() {
       id: e.id,
       title: e.title,
       event_date: e.event_date,
-      location_type: e.location_type,
+      attendance_type: e.attendance_type,
     })),
     review_queue: (reviewQueueRes.data ?? []).map((r: any) => ({
       id: r.id,

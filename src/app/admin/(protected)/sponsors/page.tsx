@@ -1,185 +1,282 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import type { Sponsor, SponsorTier } from "@/types";
 import { SPONSOR_TIERS } from "@/lib/constants";
-import { formatDate } from "@/lib/utils";
+import { useAdminKit } from "@/components/admin/AdminKit";
+import Icon from "@/components/admin/Icon";
+import { Button, Drawer, EmptyState, Field, IconButton, PageHeader, Select, TextArea, TextInput, Toggle } from "@/components/admin/ui";
+
+const BLANK = {
+  name: "",
+  website_url: "",
+  logo_url: "",
+  tier: "partner" as SponsorTier,
+  is_active: true,
+  description: "",
+};
+
+const FILTERS = ["all", "active", "inactive"] as const;
 
 export default function SponsorsPage() {
-  const router = useRouter();
+  const { toast, confirm } = useAdminKit();
   const [sponsors, setSponsors] = useState<Sponsor[]>([]);
-  const [loading,  setLoading]  = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [editing,  setEditing]  = useState<Sponsor | null>(null);
-
-  const [form, setForm] = useState({
-    name: "", website_url: "", logo_url: "",
-    tier: "partner" as SponsorTier, is_active: true, description: "",
-  });
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const [query, setQuery] = useState("");
+  const [drawer, setDrawer] = useState<null | "new" | Sponsor>(null);
+  const [form, setForm] = useState(BLANK);
+  const [saving, setSaving] = useState(false);
 
   async function load() {
-    setLoading(true);
-    const res = await fetch("/api/sponsors");
-    const data = await res.json();
-    setSponsors(data);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/sponsors", { cache: "no-store" });
+      const data = await res.json();
+      setSponsors(Array.isArray(data) ? data : []);
+    } catch {
+      toast("Could not load sponsors.", "error");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  useEffect(() => { load(); }, []);
-
-  function openCreate() {
-    setEditing(null);
-    setForm({ name: "", website_url: "", logo_url: "", tier: "partner", is_active: true, description: "" });
-    setShowForm(true);
-  }
-
-  function openEdit(s: Sponsor) {
-    setEditing(s);
-    setForm({ name: s.name, website_url: s.website_url ?? "", logo_url: s.logo_url ?? "",
-              tier: s.tier, is_active: s.is_active, description: s.description ?? "" });
-    setShowForm(true);
-  }
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    const payload = { ...form, website_url: form.website_url || null, logo_url: form.logo_url || null, description: form.description || null };
-    await fetch(editing ? `/api/sponsors/${editing.id}` : "/api/sponsors", {
-      method: editing ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    setShowForm(false);
+  useEffect(() => {
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const counts = useMemo(
+    () => ({
+      all: sponsors.length,
+      active: sponsors.filter((s) => s.is_active).length,
+      inactive: sponsors.filter((s) => !s.is_active).length,
+    }),
+    [sponsors]
+  );
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sponsors.filter((s) => {
+      if (filter === "active" && !s.is_active) return false;
+      if (filter === "inactive" && s.is_active) return false;
+      return !q || `${s.name} ${s.website_url ?? ""} ${s.tier}`.toLowerCase().includes(q);
+    });
+  }, [sponsors, filter, query]);
+
+  function open(target: "new" | Sponsor) {
+    setDrawer(target);
+    setForm(
+      target === "new"
+        ? BLANK
+        : {
+            name: target.name,
+            website_url: target.website_url ?? "",
+            logo_url: target.logo_url ?? "",
+            tier: target.tier,
+            is_active: target.is_active,
+            description: target.description ?? "",
+          }
+    );
+  }
+
+  async function save() {
+    if (!form.name.trim()) {
+      toast("The organisation name is required.", "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        website_url: form.website_url || null,
+        logo_url: form.logo_url || null,
+        description: form.description || null,
+      };
+      const isNew = drawer === "new";
+      const res = await fetch(isNew ? "/api/sponsors" : `/api/sponsors/${(drawer as Sponsor).id}`, {
+        method: isNew ? "POST" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not save. Check the website and logo links start with https://.");
+      toast(isNew ? "Sponsor added." : "Changes saved.", "success");
+      setDrawer(null);
+      load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not save.", "error");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function toggleActive(s: Sponsor) {
-    await fetch(`/api/sponsors/${s.id}`, {
+    const res = await fetch(`/api/sponsors/${s.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ is_active: !s.is_active }),
     });
+    if (!res.ok) {
+      toast("Could not update the sponsor.", "error");
+      return;
+    }
+    toast(s.is_active ? "Hidden from the public site." : "Now shown on the public site.", "success");
+    load();
+  }
+
+  async function remove(s: Sponsor) {
+    const ok = await confirm({
+      title: `Delete ${s.name}?`,
+      message: "They are removed from the public site. You can also just set them inactive instead.",
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!ok) return;
+    const res = await fetch(`/api/sponsors/${s.id}`, { method: "DELETE" });
+    if (!res.ok) {
+      toast("Could not delete the sponsor.", "error");
+      return;
+    }
+    toast("Sponsor deleted.", "success");
+    setDrawer(null);
     load();
   }
 
   return (
     <div>
-      <div className="admin-page-header flex items-start justify-between gap-4">
-        <div>
-          <h1 className="admin-page-title">Sponsors & Partners</h1>
-          <p className="admin-page-subtitle">{sponsors.filter((s) => s.is_active).length} active partners</p>
+      <PageHeader
+        title="Sponsors & Partners"
+        subtitle={`${counts.active} active of ${counts.all}. Click a card to edit.`}
+        actions={
+          <Button variant="primary" icon="plus" onClick={() => open("new")}>
+            Add sponsor
+          </Button>
+        }
+      />
+
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative sm:max-w-xs sm:flex-1">
+          <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search sponsors" className="pl-9" />
         </div>
-        <button onClick={openCreate} className="btn-primary text-sm px-5 py-2.5">Add Sponsor</button>
+        <div className="flex gap-1.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`rounded-full border px-3 py-1.5 text-xs capitalize ${
+                filter === f ? "border-teal-400/60 bg-teal-500/15 text-teal-200" : "border-white/10 text-slate-400 hover:text-white"
+              }`}
+            >
+              {f} ({counts[f]})
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Inline form */}
-      {showForm && (
-        <div className="glass-card p-6 mb-8 border-teal-500/20">
-          <h2 className="font-display font-bold text-white mb-5">
-            {editing ? "Edit Sponsor" : "Add Sponsor"}
-          </h2>
-          <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="form-label">Organisation Name *</label>
-              <input type="text" required className="form-input" value={form.name}
-                onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
+      {loading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-2xl bg-ocean-900/60" />
+          ))}
+        </div>
+      ) : sponsors.length === 0 ? (
+        <EmptyState
+          icon="building"
+          title="No sponsors yet"
+          message="Add the organisations that support OMSP."
+          action={<Button variant="primary" icon="plus" onClick={() => open("new")}>Add sponsor</Button>}
+        />
+      ) : visible.length === 0 ? (
+        <EmptyState icon="search" title="Nothing matches" message="Try a different search or filter." />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {visible.map((s) => (
+            <div
+              key={s.id}
+              className={`flex items-center gap-4 rounded-2xl border bg-ocean-900/60 p-4 transition hover:border-teal-400/40 ${
+                s.is_active ? "border-white/10" : "border-white/5 opacity-60"
+              }`}
+            >
+              <button onClick={() => open(s)} className="flex min-w-0 flex-1 items-center gap-4 text-left" aria-label={`Edit ${s.name}`}>
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1.5">
+                  {s.logo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s.logo_url} alt="" className="max-h-full max-w-full object-contain" />
+                  ) : (
+                    <span className="text-lg font-bold text-ocean-900">{s.name.charAt(0)}</span>
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-white">{s.name}</span>
+                  <span className="block text-xs capitalize text-teal-300">{s.tier}</span>
+                  {s.website_url && <span className="block truncate text-xs text-slate-500">{s.website_url.replace(/^https?:\/\//, "")}</span>}
+                </span>
+              </button>
+              <IconButton
+                icon={s.is_active ? "eyeOff" : "eye"}
+                label={s.is_active ? "Hide from public site" : "Show on public site"}
+                onClick={() => toggleActive(s)}
+              />
             </div>
-            <div>
-              <label className="form-label">Tier</label>
-              <select className="form-input" value={form.tier}
-                onChange={(e) => setForm((p) => ({ ...p, tier: e.target.value as SponsorTier }))}>
-                {SPONSOR_TIERS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="form-label">Website URL</label>
-              <input type="url" className="form-input" placeholder="https://" value={form.website_url}
-                onChange={(e) => setForm((p) => ({ ...p, website_url: e.target.value }))} />
-            </div>
-            <div>
-              <label className="form-label">Logo URL</label>
-              <input type="url" className="form-input" placeholder="https://" value={form.logo_url}
-                onChange={(e) => setForm((p) => ({ ...p, logo_url: e.target.value }))} />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="form-label">Description</label>
-              <textarea rows={2} className="form-input resize-none" value={form.description}
-                onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
-            </div>
-            <div className="sm:col-span-2 flex items-center gap-3">
-              <input type="checkbox" id="is_active" checked={form.is_active}
-                onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
-                className="w-4 h-4 rounded border-ocean-600 bg-ocean-800 text-teal-500" />
-              <label htmlFor="is_active" className="text-slate-300 text-sm">Active (show on public site)</label>
-            </div>
-            <div className="sm:col-span-2 flex gap-3">
-              <button type="submit" className="btn-primary text-sm px-5 py-2.5">Save</button>
-              <button type="button" onClick={() => setShowForm(false)} className="btn-ghost text-sm px-5 py-2.5">Cancel</button>
-            </div>
-          </form>
+          ))}
         </div>
       )}
 
-      {/* Sponsors table */}
-      {loading ? (
-        <div className="glass-card p-12 flex justify-center">
-          <div className="w-6 h-6 rounded-full border-2 border-teal-500/30 border-t-teal-500 animate-spin" />
-        </div>
-      ) : sponsors.length === 0 ? (
-        <div className="glass-card p-16 text-center">
-          <p className="text-slate-500 mb-4">No sponsors added yet.</p>
-          <button onClick={openCreate} className="btn-primary text-sm">Add First Sponsor</button>
-        </div>
-      ) : (
-        <div className="glass-card overflow-hidden">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-ocean-700/50">
-                <th className="text-left px-6 py-4 text-xs font-mono text-slate-500 uppercase tracking-wider">Name</th>
-                <th className="text-left px-6 py-4 text-xs font-mono text-slate-500 uppercase tracking-wider hidden sm:table-cell">Tier</th>
-                <th className="text-left px-6 py-4 text-xs font-mono text-slate-500 uppercase tracking-wider hidden md:table-cell">Added</th>
-                <th className="text-left px-6 py-4 text-xs font-mono text-slate-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-4" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ocean-700/30">
-              {sponsors.map((s) => (
-                <tr key={s.id} className="hover:bg-ocean-800/30 transition-colors">
-                  <td className="px-6 py-4">
-                    <div>
-                      <p className="text-white text-sm font-medium">{s.name}</p>
-                      {s.website_url && (
-                        <a href={s.website_url} target="_blank" rel="noopener noreferrer"
-                          className="text-teal-400/60 hover:text-teal-400 text-xs transition-colors truncate block max-w-xs">
-                          {s.website_url}
-                        </a>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 hidden sm:table-cell">
-                    <span className="badge-draft capitalize">{s.tier}</span>
-                  </td>
-                  <td className="px-6 py-4 hidden md:table-cell">
-                    <span className="text-slate-500 text-xs">{formatDate(s.created_at)}</span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <button onClick={() => toggleActive(s)}
-                      className={`text-xs font-medium transition-colors ${s.is_active ? "badge-published cursor-pointer hover:opacity-70" : "badge-closed cursor-pointer hover:opacity-70"}`}>
-                      {s.is_active ? "Active" : "Inactive"}
-                    </button>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <button onClick={() => openEdit(s)}
-                      className="text-teal-400 hover:text-teal-300 text-sm transition-colors">
-                      Edit
-                    </button>
-                  </td>
-                </tr>
+      <Drawer
+        open={drawer !== null}
+        onClose={() => setDrawer(null)}
+        title={drawer === "new" ? "Add sponsor" : "Edit sponsor"}
+        width="max-w-lg"
+        footer={
+          <div className="flex items-center justify-between gap-3">
+            {drawer && drawer !== "new" ? (
+              <Button variant="danger" icon="trash" onClick={() => remove(drawer)}>
+                Delete
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              <Button onClick={() => setDrawer(null)}>Cancel</Button>
+              <Button variant="primary" loading={saving} onClick={save}>
+                {drawer === "new" ? "Add sponsor" : "Save changes"}
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          <Field label="Organisation name">
+            <TextInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field label="Tier">
+            <Select value={form.tier} onChange={(e) => setForm({ ...form, tier: e.target.value as SponsorTier })}>
+              {SPONSOR_TIERS.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
               ))}
-            </tbody>
-          </table>
+            </Select>
+          </Field>
+          <Field label="Website" hint="Starts with https://">
+            <TextInput type="url" placeholder="https://" value={form.website_url} onChange={(e) => setForm({ ...form, website_url: e.target.value })} />
+          </Field>
+          <Field label="Logo link" hint="A direct link to the logo image. Transparent PNG or SVG looks best.">
+            <TextInput type="url" placeholder="https://" value={form.logo_url} onChange={(e) => setForm({ ...form, logo_url: e.target.value })} />
+          </Field>
+          {form.logo_url && (
+            <div className="flex h-20 items-center justify-center rounded-xl bg-white p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={form.logo_url} alt="Logo preview" className="max-h-full max-w-full object-contain" />
+            </div>
+          )}
+          <Field label="Description">
+            <TextArea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          </Field>
+          <Toggle checked={form.is_active} onChange={(v) => setForm({ ...form, is_active: v })} label="Active" hint="Show on the public site" />
         </div>
-      )}
+      </Drawer>
     </div>
   );
 }
