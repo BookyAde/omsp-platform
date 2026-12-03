@@ -29,10 +29,12 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
   const [error, setError] = useState("");
   const [variants, setVariants] = useState<AIBlueprint[]>([]);
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const [layout, setLayout] = useState<"ai" | "single_page" | "multi_step">("ai");
 
   if (!isOpen) return null;
 
   const picked = variants.find((v) => v.id === pickedId) ?? null;
+  const modeOf = (v: AIBlueprint) => (layout === "ai" ? v.form_mode : layout);
 
   async function generate() {
     setLoading(true);
@@ -107,6 +109,33 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
             </div>
           </div>
 
+          <div>
+            <label className="form-label mb-2 block">Layout</label>
+            <div className="flex flex-wrap gap-2">
+              {([
+                ["ai", "Let AI suggest"],
+                ["single_page", "Single page"],
+                ["multi_step", "Multi step"],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setLayout(value)}
+                  className={`px-3 py-1.5 rounded-lg border text-sm transition-colors ${
+                    layout === value
+                      ? "border-teal-500 bg-teal-500/10 text-white"
+                      : "border-ocean-700 text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-slate-500 mt-2">
+              Any version can be a single page or multi step, whatever its length. You can change it later in Settings.
+            </p>
+          </div>
+
           {error && (
             <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-red-400 text-sm">
               {error}
@@ -134,7 +163,7 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
                       <div>
                         <p className="text-xs font-mono uppercase tracking-wider text-teal-400">
                           {v.label} · {v.fields.length} questions
-                          {v.form_mode === "multi_step" ? ` · ${steps.length} steps` : ""}
+                          {modeOf(v) === "multi_step" ? ` · ${steps.length} steps` : ""}
                         </p>
                         <p className="text-white font-semibold mt-1">{v.title}</p>
                         <p className="text-slate-400 text-sm mt-1">{v.summary}</p>
@@ -146,7 +175,7 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
                       <div className="mt-4 pt-4 border-t border-ocean-700 space-y-3">
                         <div className="flex flex-wrap gap-1.5 text-xs">
                           {[
-                            v.form_mode === "multi_step" ? "Multi step" : "Single page",
+                            modeOf(v) === "multi_step" ? "Multi step" : "Single page",
                             v.visibility === "private" ? "Private" : "Public",
                             v.requires_review ? "Needs review" : "Auto accept",
                             v.generate_qr ? "QR code" : null,
@@ -162,7 +191,7 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
 
                         {steps.map((step) => (
                           <div key={step}>
-                            {v.form_mode === "multi_step" && (
+                            {modeOf(v) === "multi_step" && (
                               <p className="text-xs font-mono uppercase tracking-wider text-slate-500 mb-1">
                                 {step}
                               </p>
@@ -208,7 +237,7 @@ export default function AIFormAssistant({ isOpen, onClose, onApply }: AIFormAssi
             {picked ? (
               <button
                 onClick={() => {
-                  onApply(picked);
+                  onApply({ ...picked, form_mode: modeOf(picked) });
                   onClose();
                 }}
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-medium"

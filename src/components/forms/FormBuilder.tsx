@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useDraft } from "@/hooks/useDraft";
+import DraftNotice from "./DraftNotice";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { slugify, generateId } from "@/lib/utils";
@@ -99,6 +101,46 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
       }))
     );
   }, [initialData]);
+
+  // Autosave so a refresh never loses unsaved work
+  const draftSnapshot = useMemo(
+    () => ({
+      title, slug, slugEdited, description, status, visibility, requiresReview,
+      generateQr, formMode, deadline, fields,
+      approvalEmailEnabled, approvalEmailSubject, approvalEmailMessage,
+      rejectionEmailEnabled, rejectionEmailSubject, rejectionEmailMessage,
+    }),
+    [
+      title, slug, slugEdited, description, status, visibility, requiresReview,
+      generateQr, formMode, deadline, fields,
+      approvalEmailEnabled, approvalEmailSubject, approvalEmailMessage,
+      rejectionEmailEnabled, rejectionEmailSubject, rejectionEmailMessage,
+    ]
+  );
+
+  const draft = useDraft(
+    `form:${initialData?.id ?? "new"}`,
+    draftSnapshot,
+    (d) => {
+      setTitle(d.title); setSlug(d.slug); setSlugEdited(d.slugEdited);
+      setDescription(d.description); setStatus(d.status);
+      setVisibility(d.visibility); setRequiresReview(d.requiresReview);
+      setGenerateQr(d.generateQr); setFormMode(d.formMode);
+      setDeadline(d.deadline); setFields(d.fields);
+      setApprovalEmailEnabled(d.approvalEmailEnabled);
+      setApprovalEmailSubject(d.approvalEmailSubject);
+      setApprovalEmailMessage(d.approvalEmailMessage);
+      setRejectionEmailEnabled(d.rejectionEmailEnabled);
+      setRejectionEmailSubject(d.rejectionEmailSubject);
+      setRejectionEmailMessage(d.rejectionEmailMessage);
+    },
+    title.trim() !== "" || fields.length > 0
+  );
+
+  function discardDraft() {
+    draft.clear();
+    window.location.reload();
+  }
 
   // Toast Notification
   const showToast = (message: string, type: "success" | "error" = "success") => {
@@ -296,6 +338,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
       }
 
       showToast(isEdit ? "Form updated successfully!" : "Form created successfully!", "success");
+      draft.clear();
       router.push("/admin/forms");
       router.refresh();
     } catch (err) {
@@ -315,6 +358,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     try {
       await fetch(`/api/forms/${initialData.id}`, { method: "DELETE" });
       showToast("Form deleted successfully", "success");
+      draft.clear();
       router.push("/admin/forms");
       router.refresh();
     } finally {
@@ -333,6 +377,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      <DraftNotice restoredAt={draft.restoredAt} onKeep={draft.dismiss} onDiscard={discardDraft} />
       <div className="glass-card p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
         <input
           type="text"

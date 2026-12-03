@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@/lib/supabase";
 import QRCode from "qrcode";
+import { useDraft } from "@/hooks/useDraft";
+import DraftNotice from "./DraftNotice";
 import type { Event } from "@/types";
 
 interface EventFormProps {
@@ -55,6 +57,13 @@ export default function EventForm({
     capacity: event?.capacity ?? "",
     registration_form_id: event?.registration_form_id ?? "",
   });
+
+  const draft = useDraft(
+    `event:${event?.id ?? "new"}`,
+    form,
+    (d) => setForm((prev) => ({ ...prev, ...d })),
+    form.title.trim() !== "" || String(form.description).trim() !== ""
+  );
 
   useEffect(() => {
     if (!form.slug && form.title) {
@@ -173,6 +182,7 @@ export default function EventForm({
         throw new Error(data.error || "Failed to save event.");
       }
 
+      draft.clear();
       router.push("/admin/events");
       router.refresh();
     } catch (err: any) {
@@ -199,6 +209,7 @@ export default function EventForm({
         throw new Error(data?.error || "Failed to delete event.");
       }
 
+      draft.clear();
       router.push("/admin/events");
       router.refresh();
     } catch (err: any) {
@@ -211,6 +222,16 @@ export default function EventForm({
 
   return (
     <>
+      <div className="max-w-3xl mb-6">
+        <DraftNotice
+          restoredAt={draft.restoredAt}
+          onKeep={draft.dismiss}
+          onDiscard={() => {
+            draft.clear();
+            window.location.reload();
+          }}
+        />
+      </div>
       <form onSubmit={handleSubmit} className="space-y-6 max-w-3xl">
         <div>
           <label className="form-label">Event Title</label>

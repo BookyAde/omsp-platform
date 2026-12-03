@@ -94,10 +94,12 @@ Design THREE different versions of this form so the admin can choose. Return JSO
   ]
 }
 
-The three versions:
-1. id "quick", label "Quick": at most 6 questions, form_mode "single_page", step "General" on every question.
-2. id "standard", label "Standard": 8 to 12 questions. Use form_mode "multi_step" with 2 or 3 named steps only if the topic naturally splits, otherwise "single_page".
-3. id "detailed", label "Detailed": 12 to 20 questions grouped into 3 to 5 named steps such as "Personal Details", "Education", "Experience", "Documents". form_mode "multi_step". Every question needs its step name.
+The three versions differ in depth:
+1. id "quick", label "Quick": at most 6 questions.
+2. id "standard", label "Standard": 8 to 12 questions.
+3. id "detailed", label "Detailed": 12 to 20 questions.
+
+Always group questions into named sections ("step"), such as "Personal Details", "Education", "Experience", "Documents". Quick may use one or two sections, the others 2 to 5. The admin chooses later whether sections show as one page or as separate steps, so form_mode is only your suggestion: pick whichever suits the form, whatever its length. A long form can be a single page and a short one can be multi step.
 
 ${FIELD_RULES}
 - Every version must include an email question.

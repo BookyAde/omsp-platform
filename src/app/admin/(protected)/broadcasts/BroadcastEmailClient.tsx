@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useDraft } from "@/hooks/useDraft";
+import DraftNotice from "@/components/forms/DraftNotice";
 import { useRouter } from "next/navigation";
 
 type AudienceType =
@@ -64,6 +66,23 @@ export default function BroadcastEmailClient({
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [manualEmails, setManualEmails] = useState("");
+
+  const draftValue = useMemo(
+    () => ({ subject, message, senderType, audienceType, userAudience, formId, submissionStatus, selectedUserIds, manualEmails }),
+    [subject, message, senderType, audienceType, userAudience, formId, submissionStatus, selectedUserIds, manualEmails]
+  );
+
+  const draft = useDraft(
+    "broadcast",
+    draftValue,
+    (d) => {
+      setSubject(d.subject); setMessage(d.message); setSenderType(d.senderType);
+      setAudienceType(d.audienceType); setUserAudience(d.userAudience);
+      setFormId(d.formId); setSubmissionStatus(d.submissionStatus);
+      setSelectedUserIds(d.selectedUserIds); setManualEmails(d.manualEmails);
+    },
+    subject.trim() !== "" || message.trim() !== "" || manualEmails.trim() !== ""
+  );
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -155,6 +174,8 @@ export default function BroadcastEmailClient({
         failed_count: data.failed_count ?? 0,
       });
 
+      draft.clear();
+
       if (onSuccess) {
         onSuccess();
       } else {
@@ -186,6 +207,14 @@ export default function BroadcastEmailClient({
 
   return (
     <div className="glass-card mt-6 max-w-4xl p-6">
+      <DraftNotice
+        restoredAt={draft.restoredAt}
+        onKeep={draft.dismiss}
+        onDiscard={() => {
+          draft.clear();
+          window.location.reload();
+        }}
+      />
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
           <label className="mb-2 block font-mono text-xs uppercase tracking-wider text-slate-500">

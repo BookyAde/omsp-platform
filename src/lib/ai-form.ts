@@ -183,12 +183,10 @@ export function normaliseBlueprint(raw: any, index: number): AIBlueprint | null 
     ];
   }
 
+  // Section names are always kept so the admin can switch between a single
+  // page and multi step at any time. The AI only suggests a layout.
   const steps = new Set(fields.map((f) => f.step));
   const wantsSteps = raw.form_mode === "multi_step" && steps.size > 1;
-
-  if (!wantsSteps) {
-    fields = fields.map((f) => ({ ...f, step: "General" }));
-  }
 
   const title = text(raw.title, 200, "Untitled form");
   const ids = ["quick", "standard", "detailed"];
