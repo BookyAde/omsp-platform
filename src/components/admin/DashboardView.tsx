@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Icon, { type IconName } from "./Icon";
 import {
   Area,
   AreaChart,
@@ -28,6 +29,10 @@ export type DashboardData = {
   workspace: {
     admin_name: string | null;
     submissions_last_month: number;
+    certificates_by_month: { month: string; count: number }[];
+    team_active: number;
+    team_total: number;
+    sponsors: { id: string; name: string }[];
     certificates_total: number;
     certificates_this_month: number;
     status_counts: { pending: number; approved: number; rejected: number };
@@ -112,6 +117,13 @@ function Card({
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="py-6 text-center text-sm text-slate-500">{children}</p>;
 }
+
+const ACTIVITY_STYLE: Record<string, { icon: IconName; bg: string }> = {
+  submission: { icon: "inbox", bg: "bg-sky-500/15 text-sky-300" },
+  certificate: { icon: "award", bg: "bg-amber-500/15 text-amber-300" },
+  contact: { icon: "mail", bg: "bg-purple-500/15 text-purple-300" },
+  broadcast: { icon: "megaphone", bg: "bg-teal-500/15 text-teal-300" },
+};
 
 /* ---------------------------- sparkline ---------------------------- */
 
@@ -215,7 +227,7 @@ function Kpi({
   label: string;
   value: number;
   sub: string;
-  glyph: string;
+  glyph: IconName;
   tone: keyof typeof TONES;
   href: string;
 }) {
@@ -224,8 +236,8 @@ function Kpi({
       href={href}
       className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-ocean-900/60 p-4 transition hover:border-teal-400/40"
     >
-      <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl ${TONES[tone]}`}>
-        {glyph}
+      <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${TONES[tone]}`}>
+        <Icon name={glyph} className="h-6 w-6" />
       </div>
       <div className="min-w-0">
         <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
@@ -266,11 +278,12 @@ export default function DashboardView({ data }: { data: DashboardData }) {
   const countryMax = Math.max(...(country?.data.map((c) => c.count) ?? [1]), 1);
   const formMax = Math.max(...data.submissionsByForm.map((f) => f.count), 1);
 
-  const quick = [
-    { label: "New form", href: "/admin/forms/new", glyph: "▤" },
-    { label: "Issue certificate", href: "/admin/certificates/new", glyph: "✦" },
-    { label: "Create event", href: "/admin/events/new", glyph: "◷" },
-    { label: "Send broadcast", href: "/admin/broadcasts/new", glyph: "✉" },
+  const quick: { label: string; href: string; glyph: IconName }[] = [
+    { label: "New form", href: "/admin/forms/new", glyph: "file" },
+    { label: "Issue certificate", href: "/admin/certificates/new", glyph: "award" },
+    { label: "Create event", href: "/admin/events/new", glyph: "calendar" },
+    { label: "Send broadcast", href: "/admin/broadcasts/new", glyph: "megaphone" },
+    { label: "Add photos", href: "/admin/gallery", glyph: "image" },
   ];
 
   return (
@@ -296,7 +309,7 @@ export default function DashboardView({ data }: { data: DashboardData }) {
                   href={q.href}
                   className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-sm text-slate-100 transition hover:border-teal-400/50 hover:bg-teal-500/10"
                 >
-                  <span className="text-teal-300">{q.glyph}</span>
+                  <Icon name={q.glyph} className="h-4 w-4 text-teal-300" />
                   {q.label}
                 </Link>
               ))}
@@ -331,7 +344,7 @@ export default function DashboardView({ data }: { data: DashboardData }) {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {attention.pending_submissions > 0 && (
             <Link href="/admin/submissions" className="rounded-xl border border-amber-400/25 bg-amber-500/5 px-4 py-3 transition hover:bg-amber-500/10">
-              <p className="text-sm font-medium text-white">{attention.pending_submissions} awaiting review</p>
+              <p className="flex items-center gap-2 text-sm font-medium text-white"><Icon name="inbox" className="h-4 w-4 text-amber-300" />{attention.pending_submissions} awaiting review</p>
               <p className="text-xs text-amber-200/70">Open the review queue</p>
             </Link>
           )}
@@ -352,10 +365,10 @@ export default function DashboardView({ data }: { data: DashboardData }) {
 
       {/* KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Forms" value={stats.total_forms} sub={`${stats.published_forms} published`} glyph="▤" tone="teal" href="/admin/forms" />
-        <Kpi label="Submissions" value={stats.total_submissions} sub={`${ws.status_counts.approved} approved`} glyph="⇣" tone="sky" href="/admin/submissions" />
-        <Kpi label="Certificates" value={ws.certificates_total} sub={`${ws.certificates_this_month} issued this month`} glyph="✦" tone="amber" href="/admin/certificates" />
-        <Kpi label="Upcoming events" value={stats.upcoming_events} sub={`${stats.total_events} in total, ${stats.active_sponsors} sponsors`} glyph="◷" tone="purple" href="/admin/events" />
+        <Kpi label="Forms" value={stats.total_forms} sub={`${stats.published_forms} published`} glyph="file" tone="teal" href="/admin/forms" />
+        <Kpi label="Submissions" value={stats.total_submissions} sub={`${ws.status_counts.approved} approved`} glyph="inbox" tone="sky" href="/admin/submissions" />
+        <Kpi label="Certificates" value={ws.certificates_total} sub={`${ws.certificates_this_month} issued this month`} glyph="award" tone="amber" href="/admin/certificates" />
+        <Kpi label="Upcoming events" value={stats.upcoming_events} sub={`${stats.total_events} in total, ${stats.active_sponsors} sponsors`} glyph="calendar" tone="purple" href="/admin/events" />
       </div>
 
       {/* Trend + status */}
@@ -470,6 +483,53 @@ export default function DashboardView({ data }: { data: DashboardData }) {
         </Card>
       </div>
 
+      {/* Certificates + people */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card title="Certificates issued, last 6 months" action={{ label: "Open", href: "/admin/certificates" }} className="lg:col-span-2">
+          <div className="flex items-end gap-3">
+            {ws.certificates_by_month.map((m) => {
+              const max = Math.max(...ws.certificates_by_month.map((x) => x.count), 1);
+              return (
+                <div key={m.month} className="flex flex-1 flex-col items-center gap-2">
+                  <span className="text-xs text-slate-400">{m.count}</span>
+                  <div className="flex h-28 w-full items-end">
+                    <div
+                      className="w-full rounded-t-md bg-gradient-to-t from-amber-500/70 to-amber-300/90"
+                      style={{ height: Math.max(Math.round((m.count / max) * 112), m.count > 0 ? 6 : 2) }}
+                    />
+                  </div>
+                  <span className="text-xs text-slate-500">{m.month}</span>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+
+        <Card title="People and partners">
+          <ul className="space-y-3 text-sm">
+            <li>
+              <Link href="/admin/team" className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white/5">
+                <span className="flex items-center gap-2.5 text-slate-200"><Icon name="users" className="h-4 w-4 text-teal-300" />Public team</span>
+                <span className="font-mono text-white">{ws.team_active}<span className="text-slate-500"> / {ws.team_total}</span></span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/sponsors" className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white/5">
+                <span className="flex items-center gap-2.5 text-slate-200"><Icon name="building" className="h-4 w-4 text-teal-300" />Active sponsors</span>
+                <span className="font-mono text-white">{stats.active_sponsors}</span>
+              </Link>
+            </li>
+          </ul>
+          {ws.sponsors.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-1.5 border-t border-white/5 pt-4">
+              {ws.sponsors.map((sp) => (
+                <span key={sp.id} className="rounded-full border border-white/10 px-2.5 py-1 text-xs text-slate-300">{sp.name}</span>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
       {/* Activity + geography */}
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Recent activity" className="lg:col-span-2">
@@ -480,8 +540,8 @@ export default function DashboardView({ data }: { data: DashboardData }) {
               {activities.map((a, i) => (
                 <li key={`${a.type}-${a.at}-${i}`}>
                   <Link href={a.link} className="flex items-center gap-3 py-2.5 hover:bg-white/[0.03]">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs uppercase text-slate-300">
-                      {a.type.slice(0, 1)}
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${ACTIVITY_STYLE[a.type]?.bg ?? "bg-white/10 text-slate-300"}`}>
+                      <Icon name={ACTIVITY_STYLE[a.type]?.icon ?? "clock"} className="h-[18px] w-[18px]" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-white">{a.title}</span>

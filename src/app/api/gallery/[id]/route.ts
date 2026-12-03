@@ -1,10 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase";
+import { z } from "zod";
+import {
+  GALLERY_BUCKET,
+  GALLERY_CATEGORIES,
+  storagePathFromUrl,
+} from "@/lib/gallery-upload";
 import {
   requireAdmin,
+  badRequest,
   serverError,
   notFound as notFoundResponse,
 } from "@/lib/server-utils";
+
+const patchSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(2000).nullable(),
+    category: z.enum(GALLERY_CATEGORIES),
+    is_published: z.boolean(),
+    is_featured: z.boolean(),
+    // New order of the photos. Anything left out is removed.
+    image_urls: z.array(z.string().url()).min(1).max(40),
+  })
+  .partial()
+  .strict();
 
 export async function PATCH(
   req: NextRequest,
@@ -15,7 +35,7 @@ export async function PATCH(
 
   const admin = createAdminClient();
 
-  let body: any;
+  let body: unknown;
 
   try {
     body = await req.json();
@@ -23,20 +43,55 @@ export async function PATCH(
     return serverError("Invalid JSON body.");
   }
 
-  const updatePayload = {
-    ...body,
-    updated_at: new Date().toISOString(),
-  };
+  const parsed = patchSchema.safeParse(body);
+  if (!parsed.success) {
+    return badRequest("Some of those changes are not allowed or are invalid.");
+  }
+
+  const { data: existing } = await admin
+    .from("gallery_items")
+    .select("image_url, image_urls")
+    .eq("id", params.id)
+    .single();
+
+  if (!existing) {
+    return notFoundResponse("Gallery item not found.");
+  }
+
+  const update: Record<string, unknown> = { ...parsed.data, updated_at: new Date().toISOString() };
+  let removedUrls: string[] = [];
+
+  if (parsed.data.image_urls) {
+    const current: string[] =
+      existing.image_urls && existing.image_urls.length > 0
+        ? existing.image_urls
+        : existing.image_url
+        ? [existing.image_url]
+        : [];
+
+    // Only photos that already belong to this item may be kept.
+    if (!parsed.data.image_urls.every((u) => current.includes(u))) {
+      return badRequest("Unknown image in the list.");
+    }
+
+    removedUrls = current.filter((u) => !parsed.data.image_urls!.includes(u));
+    update.image_url = parsed.data.image_urls[0];
+  }
 
   const { data, error } = await admin
     .from("gallery_items")
-    .update(updatePayload)
+    .update(update)
     .eq("id", params.id)
     .select()
     .single();
 
   if (error || !data) {
-    return notFoundResponse("Gallery item not found.");
+    return serverError(error?.message ?? "Could not save changes.");
+  }
+
+  const paths = removedUrls.map(storagePathFromUrl).filter(Boolean) as string[];
+  if (paths.length > 0) {
+    await admin.storage.from(GALLERY_BUCKET).remove(paths);
   }
 
   return NextResponse.json(data);

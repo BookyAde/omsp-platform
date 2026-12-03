@@ -973,3 +973,17 @@ body[data-season="new_year"] .hero-glow {
   border-left: 4px solid var(--ft-top);
   border-radius: 0 calc(var(--ft-radius) * 0.5) calc(var(--ft-radius) * 0.5) 0;
 }
+
+
+/* Admin area: calmer, denser controls. Public-site buttons are untouched. */
+.admin-ui .btn-primary,
+.admin-ui .btn-ghost {
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  transform: none !important;
+}
+.admin-ui .glass-card {
+  border-radius: 1rem;
+  box-shadow: none;
+  background: rgba(10, 30, 46, 0.6);
+}

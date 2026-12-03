@@ -38,6 +38,9 @@ export async function GET() {
     reviewQueueRes,
     openFormsRes,
     userRes,
+    teamRes,
+    certMonthsRes,
+    sponsorListRes,
   ] = await Promise.all([
     supabase.from("forms").select("status", { count: "exact" }),
     supabase.from("form_submissions").select("submitted_at", { count: "exact" }),
@@ -87,6 +90,12 @@ export async function GET() {
       .order("deadline", { ascending: true, nullsFirst: false })
       .limit(5),
     supabase.auth.getUser(),
+    supabase.from("team_members").select("id, is_active"),
+    supabase
+      .from("certificates")
+      .select("created_at")
+      .gte("created_at", new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1).toISOString()),
+    supabase.from("sponsors").select("id, name").eq("is_active", true).order("name").limit(6),
   ]);
 
   // Stats
@@ -167,7 +176,24 @@ export async function GET() {
     adminName = profile?.full_name ?? null;
   }
 
+  const certByMonth: { month: string; count: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    certByMonth.push({
+      month: d.toLocaleDateString("en-GB", { month: "short" }),
+      count: (certMonthsRes.data ?? []).filter((c: any) => {
+        const x = new Date(c.created_at);
+        return `${x.getFullYear()}-${x.getMonth()}` === key;
+      }).length,
+    });
+  }
+
   const workspace = {
+    certificates_by_month: certByMonth,
+    team_active: (teamRes.data ?? []).filter((t: any) => t.is_active).length,
+    team_total: (teamRes.data ?? []).length,
+    sponsors: (sponsorListRes.data ?? []).map((x: any) => ({ id: x.id, name: x.name })),
     admin_name: adminName,
     submissions_last_month: lastMonthRes.count ?? 0,
     certificates_total: certTotalRes.count ?? 0,

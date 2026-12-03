@@ -5,6 +5,7 @@ import {
   badRequest,
   serverError,
 } from "@/lib/server-utils";
+import { uploadImages, validateImages, GALLERY_CATEGORIES } from "@/lib/gallery-upload";
 
 export async function GET() {
   const admin = createAdminClient();
@@ -38,46 +39,28 @@ export async function POST(req: NextRequest) {
     .getAll("images")
     .filter((file): file is File => file instanceof File && file.size > 0);
 
-  if (!title || files.length === 0) {
-    return badRequest("Title and at least one image are required.");
+  if (!title?.trim()) {
+    return badRequest("A title is required.");
   }
 
-  const publicUrls: string[] = [];
+  const fileError = validateImages(files);
+  if (fileError) {
+    return badRequest(fileError);
+  }
 
-  for (const file of files) {
-    const fileExt = file.name.split(".").pop()?.toLowerCase() || "jpg";
-
-    const fileName = `${Date.now()}-${Math.random()
-      .toString(36)
-      .substring(2)}.${fileExt}`;
-
-    const filePath = `gallery/${fileName}`;
-
-    const { error: uploadError } = await admin.storage
-      .from("omsp-gallery")
-      .upload(filePath, file, {
-        cacheControl: "3600",
-        upsert: false,
-        contentType: file.type,
-      });
-
-    if (uploadError) {
-      return serverError(uploadError.message);
-    }
-
-    const {
-      data: { publicUrl },
-    } = admin.storage.from("omsp-gallery").getPublicUrl(filePath);
-
-    publicUrls.push(publicUrl);
+  let publicUrls: string[];
+  try {
+    publicUrls = await uploadImages(admin, files);
+  } catch (err) {
+    return serverError(err instanceof Error ? err.message : "Upload failed.");
   }
 
   const { data, error } = await admin
     .from("gallery_items")
     .insert({
-      title,
-      description,
-      category: category || "general",
+      title: title.trim(),
+      description: description?.trim() || null,
+      category: (GALLERY_CATEGORIES as readonly string[]).includes(category) ? category : "general",
       image_url: publicUrls[0],
       image_urls: publicUrls,
       is_published: true,

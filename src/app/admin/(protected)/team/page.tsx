@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase";
 import { useAdminKit } from "@/components/admin/AdminKit";
+import Icon from "@/components/admin/Icon";
+import { Button, Drawer, EmptyState, Field, IconButton, TextInput } from "@/components/admin/ui";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -38,6 +40,8 @@ export default function AdminTeamPage() {
   const [saving, setSaving] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [form, setForm] = useState({ name: "", role: "", display_order: 0 });
+  const [memberDrawer, setMemberDrawer] = useState<null | "new" | TeamMember>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
 
   // ─── SYSTEM ADMINS STATE ───────────────────────────────────────────────────
   const [allAdmins, setAllAdmins] = useState<AdminRow[]>([]);
@@ -81,67 +85,67 @@ export default function AdminTeamPage() {
     setLoading(false);
   }
 
-  async function uploadImage(file: File) {
-    const fileExt = file.name.split(".").pop();
-    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-    const filePath = `team/${fileName}`;
-
-    const { error } = await supabase.storage.from("team-images").upload(filePath, file);
-    if (error) throw error;
-
-    const { data } = supabase.storage.from("team-images").getPublicUrl(filePath);
-    return data.publicUrl;
+  function openMember(target: "new" | TeamMember) {
+    setMemberDrawer(target);
+    setImageFile(null);
+    setRemovePhoto(false);
+    setForm(
+      target === "new"
+        ? { name: "", role: "", display_order: members.length > 0 ? Math.max(...members.map((m) => m.display_order)) + 1 : 0 }
+        : { name: target.name, role: target.role, display_order: target.display_order }
+    );
   }
 
-  async function handleCreateMember(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSaveMember() {
+    if (!form.name.trim() || !form.role.trim()) {
+      toast("Name and position are required.", "error");
+      return;
+    }
+    setSaving(true);
     try {
-      setSaving(true);
-      let imageUrl: string | null = null;
-      
-      if (imageFile) {
-        imageUrl = await uploadImage(imageFile);
-      }
+      const fd = new FormData();
+      fd.append("name", form.name);
+      fd.append("role", form.role);
+      fd.append("display_order", String(form.display_order || 0));
+      if (imageFile) fd.append("image", imageFile);
+      if (removePhoto && memberDrawer !== "new") fd.append("remove_image", "true");
 
-      const { error } = await supabase.from("team_members").insert({
-        name: form.name,
-        role: form.role,
-        image_url: imageUrl,
-        display_order: Number(form.display_order) || 0,
-        is_active: true,
+      const isNew = memberDrawer === "new";
+      const res = await fetch(isNew ? "/api/team" : `/api/team/${(memberDrawer as TeamMember).id}`, {
+        method: isNew ? "POST" : "PATCH",
+        body: fd,
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not save.");
 
-      if (error) throw error;
-
-      setForm({ name: "", role: "", display_order: 0 });
-      setImageFile(null);
-      
-      const fileInput = document.getElementById("team-image") as HTMLInputElement | null;
-      if (fileInput) fileInput.value = "";
-      
+      toast(isNew ? "Team member added." : "Changes saved.", "success");
+      setMemberDrawer(null);
       await loadMembers();
     } catch (error: any) {
-      toast(error.message || "Something went wrong while saving team member.", "error");
+      toast(error.message || "Something went wrong while saving.", "error");
     } finally {
       setSaving(false);
     }
   }
 
   async function toggleActive(member: TeamMember) {
-    const { error } = await supabase
-      .from("team_members")
-      .update({ is_active: !member.is_active })
-      .eq("id", member.id);
-
-    if (!error) await loadMembers();
-    else toast(error.message, "error");
+    const res = await fetch(`/api/team/${member.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active: !member.is_active }),
+    });
+    if (res.ok) await loadMembers();
+    else toast((await res.json().catch(() => ({}))).error || "Could not update.", "error");
   }
 
   async function deleteMember(member: TeamMember) {
-    if (!(await confirm({ title: "Delete this team member?", confirmLabel: "Delete", tone: "danger" }))) return;
-    const { error } = await supabase.from("team_members").delete().eq("id", member.id);
-    if (!error) await loadMembers();
-    else toast(error.message, "error");
+    if (!(await confirm({ title: `Delete ${member.name}?`, message: "They disappear from the public team page.", confirmLabel: "Delete", tone: "danger" }))) return;
+    const res = await fetch(`/api/team/${member.id}`, { method: "DELETE" });
+    if (res.ok) {
+      toast("Team member deleted.", "success");
+      setMemberDrawer(null);
+      await loadMembers();
+    } else toast((await res.json().catch(() => ({}))).error || "Could not delete.", "error");
   }
 
   // ─── SYSTEM ADMINS LOGIC ───────────────────────────────────────────────────
@@ -241,93 +245,96 @@ export default function AdminTeamPage() {
 
       {/* ─── PUBLIC TEAM TAB ─── */}
       {activeTab === "team" && (
-        <div className="space-y-8 animate-in fade-in duration-300">
-          <form onSubmit={handleCreateMember} className="space-y-5 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-            <div className="grid gap-4 md:grid-cols-2">
-              <input
-                className="rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-white"
-                placeholder="Full name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                required
-              />
-              <input
-                className="rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-white"
-                placeholder="Position held"
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                required
-              />
-              <input
-                id="team-image"
-                type="file"
-                accept="image/*"
-                className="rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-white"
-                onChange={(e) => setImageFile(e.target.files?.[0] || null)}
-              />
-              <input
-                type="number"
-                className="rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-white"
-                placeholder="Display order"
-                value={form.display_order}
-                onChange={(e) => setForm({ ...form, display_order: Number(e.target.value) })}
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-teal-500 px-5 py-3 font-medium text-slate-950 disabled:opacity-60"
-            >
-              {saving ? "Saving..." : "Add Team Member"}
-            </button>
-          </form>
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-slate-400">
+              {members.filter((m) => m.is_active).length} of {members.length} shown on the public team page. Click a person to edit.
+            </p>
+            <Button variant="primary" icon="plus" onClick={() => openMember("new")}>
+              Add member
+            </Button>
+          </div>
 
-          <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
-            {loading ? (
-              <p className="p-6 text-slate-400">Loading team members...</p>
-            ) : members.length === 0 ? (
-              <p className="p-6 text-slate-400">No team members added yet.</p>
-            ) : (
-              <div className="divide-y divide-white/10">
-                {members.map((member) => (
-                  <div key={member.id} className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="relative h-16 w-16 overflow-hidden rounded-full border border-white/10 bg-slate-900">
-                        {member.image_url ? (
-                          <Image src={member.image_url} alt={member.name} fill className="object-cover" />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-xs text-slate-500">No image</div>
-                        )}
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-white">{member.name}</h3>
-                        <p className="text-sm text-teal-300">{member.role}</p>
-                        <p className="text-xs text-slate-500">
-                          Order: {member.display_order} • {member.is_active ? "Active" : "Inactive"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex gap-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleActive(member)}
-                        className="rounded-lg border border-white/10 px-4 py-2 text-sm text-white hover:bg-white/5"
-                      >
-                        {member.is_active ? "Deactivate" : "Activate"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteMember(member)}
-                        className="rounded-lg border border-red-400/30 px-4 py-2 text-sm text-red-300 hover:bg-red-400/10"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))}
+          {loading ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-28 animate-pulse rounded-2xl bg-ocean-900/60" />
+              ))}
+            </div>
+          ) : members.length === 0 ? (
+            <EmptyState icon="users" title="No team members yet" message="Add the people who should appear on the public team page." action={<Button variant="primary" icon="plus" onClick={() => openMember("new")}>Add member</Button>} />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {members.map((member) => (
+                <div
+                  key={member.id}
+                  className={`group flex items-center gap-4 rounded-2xl border bg-ocean-900/60 p-4 transition hover:border-teal-400/40 ${member.is_active ? "border-white/10" : "border-white/5 opacity-60"}`}
+                >
+                  <button onClick={() => openMember(member)} className="flex min-w-0 flex-1 items-center gap-4 text-left" aria-label={`Edit ${member.name}`}>
+                    <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border border-white/10 bg-ocean-950">
+                      {member.image_url ? (
+                        <Image src={member.image_url} alt={member.name} fill sizes="64px" className="object-cover" />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center text-lg font-semibold text-slate-500">{member.name.charAt(0)}</span>
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-white">{member.name}</span>
+                      <span className="block truncate text-sm text-teal-300">{member.role}</span>
+                      <span className="block text-xs text-slate-500">Order {member.display_order}{member.is_active ? "" : " · Hidden"}</span>
+                    </span>
+                  </button>
+                  <IconButton icon={member.is_active ? "eyeOff" : "eye"} label={member.is_active ? "Hide from public page" : "Show on public page"} onClick={() => toggleActive(member)} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          <Drawer
+            open={memberDrawer !== null}
+            onClose={() => setMemberDrawer(null)}
+            title={memberDrawer === "new" ? "Add team member" : "Edit team member"}
+            width="max-w-lg"
+            footer={
+              <div className="flex items-center justify-between gap-3">
+                {memberDrawer && memberDrawer !== "new" ? (
+                  <Button variant="danger" icon="trash" onClick={() => deleteMember(memberDrawer)}>Delete</Button>
+                ) : <span />}
+                <div className="flex gap-2">
+                  <Button onClick={() => setMemberDrawer(null)}>Cancel</Button>
+                  <Button variant="primary" loading={saving} onClick={handleSaveMember}>{memberDrawer === "new" ? "Add member" : "Save changes"}</Button>
+                </div>
               </div>
-            )}
-          </section>
+            }
+          >
+            <div className="space-y-5">
+              <div className="flex items-center gap-4">
+                <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-white/10 bg-ocean-950">
+                  {imageFile ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={URL.createObjectURL(imageFile)} alt="" className="h-full w-full object-cover" />
+                  ) : memberDrawer && memberDrawer !== "new" && memberDrawer.image_url && !removePhoto ? (
+                    <Image src={memberDrawer.image_url} alt="" fill sizes="80px" className="object-cover" />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-2xl font-semibold text-slate-500">{form.name.charAt(0) || "?"}</span>
+                  )}
+                </span>
+                <div className="space-y-2">
+                  <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs text-slate-200 hover:bg-white/5">
+                    <Icon name="upload" className="h-3.5 w-3.5" /> {imageFile ? "Change photo" : "Upload photo"}
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="hidden" onChange={(e) => { setImageFile(e.target.files?.[0] || null); setRemovePhoto(false); }} />
+                  </label>
+                  {memberDrawer && memberDrawer !== "new" && memberDrawer.image_url && !imageFile && !removePhoto && (
+                    <button onClick={() => setRemovePhoto(true)} className="block text-xs text-red-300 hover:text-red-200">Remove current photo</button>
+                  )}
+                  <p className="text-[11px] text-slate-500">JPG, PNG, WebP or AVIF, up to 5 MB.</p>
+                </div>
+              </div>
+              <Field label="Full name"><TextInput value={form.name} maxLength={120} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+              <Field label="Position held"><TextInput value={form.role} maxLength={160} onChange={(e) => setForm({ ...form, role: e.target.value })} /></Field>
+              <Field label="Display order" hint="Lower numbers appear first on the public page."><TextInput type="number" value={form.display_order} onChange={(e) => setForm({ ...form, display_order: Number(e.target.value) })} /></Field>
+            </div>
+          </Drawer>
         </div>
       )}
 
