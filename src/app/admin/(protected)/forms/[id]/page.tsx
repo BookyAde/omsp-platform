@@ -62,6 +62,7 @@ export default function EditFormPage() {
           generate_qr: form.generate_qr ?? false,
           deadline: form.deadline ?? null,
           theme: form.theme ?? "classic",
+          review_guidance: form.review_guidance ?? null,
           steps: form.steps ?? [],
           opens_at: form.opens_at ?? null,
           max_responses: form.max_responses ?? null,

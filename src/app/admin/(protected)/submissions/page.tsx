@@ -1,6 +1,7 @@
 // src/app/admin/(protected)/submissions/page.tsx
 
-import { createServerSupabaseClient } from "@/lib/supabase";
+import { createServerSupabaseClient, createAdminClient } from "@/lib/supabase";
+import { sortReviewsNewestFirst } from "@/lib/ai-review";
 import SubmissionsClient from "./SubmissionsClient";
 import SubmissionsOverview from "./SubmissionsOverview";
 import type { Form } from "@/types";
@@ -38,17 +39,6 @@ async function getData(formId?: string) {
         id,
         value,
         field:form_fields(id, label, field_type, field_order, is_active)
-      ),
-      submission_reviews!left(
-        summary,
-        score,
-        strengths,
-        improvements,
-        flags,
-        location_analysis,
-        rejection_risk,
-        promising,
-        fields_summary
       )
     `)
     .order("submitted_at", { ascending: false })
@@ -60,12 +50,30 @@ async function getData(formId?: string) {
 
   const { data: submissions } = await query;
 
+  // Load every saved AI review, then show the newest per submission.
+  const ids = (submissions ?? []).map((s: any) => s.id);
+  const reviewsBySubmission = new Map<string, any[]>();
+
+  if (ids.length > 0) {
+    const { data: reviews } = await createAdminClient()
+      .from("submission_reviews")
+      .select("*")
+      .in("submission_id", ids);
+
+    for (const review of reviews ?? []) {
+      const list = reviewsBySubmission.get(review.submission_id) ?? [];
+      list.push(review);
+      reviewsBySubmission.set(review.submission_id, list);
+    }
+  }
+
   const sorted = (submissions ?? []).map((sub: any) => ({
     ...sub,
     values: [...(sub.values ?? [])].sort(
       (a: any, b: any) => (a.field?.field_order ?? 0) - (b.field?.field_order ?? 0)
     ),
-    ai_review: sub.submission_reviews?.[0] || null,
+    ai_review: sortReviewsNewestFirst(reviewsBySubmission.get(sub.id) ?? [])[0] ?? null,
+    ai_count: (reviewsBySubmission.get(sub.id) ?? []).length,
   }));
 
   return {

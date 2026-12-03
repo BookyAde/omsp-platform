@@ -80,7 +80,20 @@ export async function POST(req: NextRequest) {
     return badRequest("Invalid JSON body.");
   }
 
-  const { form_id, values, consent } = body as any;
+  const { form_id, values, consent, hp, elapsed_ms } = body as any;
+
+  // Bots fill every box, including the hidden one. Pretend it worked and store nothing.
+  if (typeof hp === "string" && hp.trim() !== "") {
+    return NextResponse.json({ success: true }, { status: 201 });
+  }
+
+  // A person cannot read and complete a form in under two seconds.
+  if (typeof elapsed_ms === "number" && elapsed_ms < 2000) {
+    return NextResponse.json(
+      { message: "That was very quick. Please check your answers and try again." },
+      { status: 429 }
+    );
+  }
 
   if (!form_id || typeof form_id !== "string") {
     return badRequest("form_id is required.");
@@ -88,6 +101,16 @@ export async function POST(req: NextRequest) {
 
   if (!values || typeof values !== "object" || Array.isArray(values)) {
     return badRequest("values must be an object.");
+  }
+
+  if (Object.keys(values).length > 200) {
+    return badRequest("Too many answers.");
+  }
+
+  for (const value of Object.values(values)) {
+    if (typeof value === "string" && value.length > 20000) {
+      return badRequest("One of the answers is too long.");
+    }
   }
 
   if (consent !== true) {
@@ -255,6 +278,24 @@ export async function POST(req: NextRequest) {
 
   const forwarded = req.headers.get("x-forwarded-for");
   const ip = forwarded ? forwarded.split(",")[0].trim() : null;
+
+  // Simple rate limit: at most 5 submissions from one address in 10 minutes.
+  if (ip) {
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { count: recent } = await admin
+      .from("form_submissions")
+      .select("id", { count: "exact", head: true })
+      .eq("ip_address", ip)
+      .gte("submitted_at", since);
+
+    if ((recent ?? 0) >= 5) {
+      return NextResponse.json(
+        { message: "Too many submissions from your connection. Please wait a few minutes and try again." },
+        { status: 429 }
+      );
+    }
+  }
+
   const country = await getCountryFromIP(ip);
   const initialStatus = form.requires_review ? "pending" : "approved";
   const consentPolicyId = await getPublishedPrivacyPolicyId();
@@ -272,7 +313,17 @@ export async function POST(req: NextRequest) {
     .select()
     .single();
 
-  if (subErr) return serverError(subErr.message);
+  if (subErr) {
+    // The database enforces the response limit, so two people at once cannot both get in.
+    if (subErr.message.includes("FORM_FULL")) {
+      return NextResponse.json(
+        { message: "This form has reached its response limit and is no longer accepting responses." },
+        { status: 410 }
+      );
+    }
+
+    return serverError(subErr.message);
+  }
 
   const knownFieldIds = new Set(
     (fields ?? []).filter((f) => f.field_type !== "header").map((f) => f.id)

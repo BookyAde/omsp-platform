@@ -35,6 +35,7 @@ export interface Form {
   form_mode: FormMode;
   deadline: string | null;
   theme?: string | null;
+  review_guidance?: string | null;
   steps?: FormStep[] | null;
   opens_at?: string | null;
   max_responses?: number | null;

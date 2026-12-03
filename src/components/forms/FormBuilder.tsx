@@ -35,6 +35,7 @@ interface FormBuilderProps {
     deadline: string | null;
     steps?: FormStep[] | null;
     theme?: string | null;
+    review_guidance?: string | null;
     opens_at?: string | null;
     max_responses?: number | null;
     success_title?: string | null;
@@ -119,6 +120,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
   const [formMode, setFormMode] = useState<"single_page" | "multi_step">("single_page");
   const [deadline, setDeadline] = useState("");
   const [theme, setTheme] = useState<FormThemeId>("classic");
+  const [reviewGuidance, setReviewGuidance] = useState("");
   const [opensAt, setOpensAt] = useState("");
   const [maxResponses, setMaxResponses] = useState("");
   const [successTitle, setSuccessTitle] = useState("");
@@ -157,6 +159,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     setDeadline(toLocalInput(initialData.deadline));
     setOpensAt(toLocalInput(initialData.opens_at));
     setTheme(normaliseTheme(initialData.theme));
+    setReviewGuidance(initialData.review_guidance ?? "");
     setMaxResponses(initialData.max_responses ? String(initialData.max_responses) : "");
     setSuccessTitle(initialData.success_title ?? "");
     setSuccessMessage(initialData.success_message ?? "");
@@ -189,14 +192,14 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     () => ({
       title, slug, slugEdited, description, status, visibility, requiresReview,
       generateQr, formMode, deadline, fields,
-      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta, theme,
+      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta, theme, reviewGuidance,
       approvalEmailEnabled, approvalEmailSubject, approvalEmailMessage,
       rejectionEmailEnabled, rejectionEmailSubject, rejectionEmailMessage,
     }),
     [
       title, slug, slugEdited, description, status, visibility, requiresReview,
       generateQr, formMode, deadline, fields,
-      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta, theme,
+      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta, theme, reviewGuidance,
       approvalEmailEnabled, approvalEmailSubject, approvalEmailMessage,
       rejectionEmailEnabled, rejectionEmailSubject, rejectionEmailMessage,
     ]
@@ -211,7 +214,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
       setVisibility(d.visibility); setRequiresReview(d.requiresReview);
       setGenerateQr(d.generateQr); setFormMode(d.formMode);
       setDeadline(d.deadline); setFields(d.fields);
-      setTheme(normaliseTheme(d.theme)); setOpensAt(d.opensAt ?? ""); setMaxResponses(d.maxResponses ?? "");
+      setTheme(normaliseTheme(d.theme)); setReviewGuidance(d.reviewGuidance ?? ""); setOpensAt(d.opensAt ?? ""); setMaxResponses(d.maxResponses ?? "");
       setSuccessTitle(d.successTitle ?? ""); setSuccessMessage(d.successMessage ?? "");
       setRedirectUrl(d.redirectUrl ?? ""); setStepMeta(d.stepMeta ?? []);
       setApprovalEmailEnabled(d.approvalEmailEnabled);
@@ -533,6 +536,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
         form_mode: formMode,
         deadline: toIso(deadline),
         theme,
+        review_guidance: reviewGuidance.trim() || null,
         opens_at: toIso(opensAt),
         max_responses: maxResponses ? Math.max(1, Math.floor(Number(maxResponses))) : null,
         success_title: successTitle.trim() || null,
@@ -932,6 +936,22 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
                   The form closes by itself once this many people have responded.
                 </p>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-ocean-700/60 p-4 space-y-3">
+              <div>
+                <p className="text-sm text-white">AI review guidance</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Tell the AI what a strong application looks like for this form. It uses this when you run a review.
+                </p>
+              </div>
+              <textarea
+                rows={4}
+                className="form-input resize-none"
+                value={reviewGuidance}
+                onChange={(e) => setReviewGuidance(e.target.value)}
+                placeholder="Example: Prefer applicants with hands-on coastal or GIS experience. A clear project idea matters more than grades. Flag anyone outside Nigeria."
+              />
             </div>
 
             <div className="rounded-xl border border-ocean-700/60 p-4 space-y-4">

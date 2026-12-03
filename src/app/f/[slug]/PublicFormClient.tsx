@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useDraft } from "@/hooks/useDraft";
 import { createBrowserClient } from "@/lib/supabase";
 import type { FormWithFields, FormField } from "@/types";
 
@@ -28,6 +29,29 @@ export default function PublicFormClient({ form, preview = false }: PublicFormCl
   const [errorMsg, setErrorMsg] = useState("");
   const [step, setStep] = useState(0);
   const [consent, setConsent] = useState(false);
+
+  const startedAt = useRef(Date.now());
+  const [honeypot, setHoneypot] = useState("");
+
+  // Keep answers on this device so a refresh or a dropped connection costs nothing.
+  const savedAnswers = useMemo(() => {
+    const text: Record<string, string | string[]> = {};
+    for (const [id, v] of Object.entries(values)) {
+      if (typeof v === "string" || Array.isArray(v)) text[id] = v;
+    }
+    return { values: text, step };
+  }, [values, step]);
+
+  const draft = useDraft(
+    `public:${form.id}`,
+    savedAnswers,
+    (d) => {
+      setValues(d.values);
+      setStep(d.step ?? 0);
+    },
+    Object.values(savedAnswers.values).some((v) => (Array.isArray(v) ? v.length > 0 : v.trim() !== "")),
+    { maxAgeMs: 14 * 24 * 60 * 60 * 1000, enabled: !preview }
+  );
 
   const formMode: FormMode = form.form_mode ?? "single_page";
   const isMultiStep = formMode === "multi_step";
@@ -269,6 +293,8 @@ export default function PublicFormClient({ form, preview = false }: PublicFormCl
           form_id: form.id,
           values: serializedValues,
           consent: true,
+          hp: honeypot,
+          elapsed_ms: Date.now() - startedAt.current,
         }),
       });
 
@@ -294,6 +320,7 @@ export default function PublicFormClient({ form, preview = false }: PublicFormCl
         return;
       }
 
+      draft.clear();
       setStatus("success");
 
       if (form.redirect_url) {
@@ -375,6 +402,44 @@ export default function PublicFormClient({ form, preview = false }: PublicFormCl
           </div>
         </div>
       )}
+
+      {draft.restoredAt && (
+        <div className="ft-tag flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+          <span>We restored the answers you had saved on this device. Please re-attach any files.</span>
+          <span className="flex gap-4">
+            <button type="button" onClick={draft.dismiss} className="ft-link">
+              Keep
+            </button>
+            <button
+              type="button"
+              className="ft-muted"
+              onClick={() => {
+                draft.clear();
+                setValues({});
+                setStep(0);
+                draft.dismiss();
+              }}
+            >
+              Start over
+            </button>
+          </span>
+        </div>
+      )}
+
+      {/* Hidden from people, tempting for bots */}
+      <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", height: 0, overflow: "hidden" }}>
+        <label>
+          Leave this field empty
+          <input
+            type="text"
+            name="website_hp"
+            tabIndex={-1}
+            autoComplete="off"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+          />
+        </label>
+      </div>
 
       {visibleFields.map((field) => (
         <Field

@@ -153,6 +153,7 @@ export const formSchema = z.object({
     .optional()
     .default([]),
 
+  review_guidance: z.string().max(4000).optional().nullable(),
   theme: z.enum(["classic", "paper", "midnight", "deepsea", "aurora"]).optional().default("classic"),
   opens_at: z.string().optional().nullable(),
   max_responses: z.number().int().min(1).max(1000000).optional().nullable(),

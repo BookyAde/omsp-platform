@@ -18,8 +18,10 @@ export function useDraft<T>(
   key: string,
   value: T,
   onRestore: (draft: T) => void,
-  hasContent: boolean
+  hasContent: boolean,
+  options: { maxAgeMs?: number; enabled?: boolean } = {}
 ) {
+  const { maxAgeMs, enabled = true } = options;
   const storageKey = PREFIX + key;
   const [ready, setReady] = useState(false);
   const [restoredAt, setRestoredAt] = useState<number | null>(null);
@@ -28,13 +30,22 @@ export function useDraft<T>(
 
   // Restore once, before anything is written.
   useEffect(() => {
+    if (!enabled) {
+      setReady(true);
+      return;
+    }
+
     try {
       const raw = localStorage.getItem(storageKey);
 
       if (raw) {
         const parsed = JSON.parse(raw) as { value: T; savedAt: number };
 
-        if (parsed && parsed.value !== undefined) {
+        const tooOld = maxAgeMs && Date.now() - (parsed?.savedAt ?? 0) > maxAgeMs;
+
+        if (tooOld) {
+          localStorage.removeItem(storageKey);
+        } else if (parsed && parsed.value !== undefined) {
           restoreRef.current(parsed.value);
           setRestoredAt(parsed.savedAt ?? Date.now());
         }
@@ -44,11 +55,11 @@ export function useDraft<T>(
     }
 
     setReady(true);
-  }, [storageKey]);
+  }, [storageKey, enabled, maxAgeMs]);
 
   // Save after changes, debounced.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !enabled) return;
 
     const timer = setTimeout(() => {
       try {
@@ -66,7 +77,7 @@ export function useDraft<T>(
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [value, hasContent, ready, storageKey]);
+  }, [value, hasContent, ready, storageKey, enabled]);
 
   const clear = useCallback(() => {
     try {
