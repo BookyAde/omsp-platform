@@ -1,5 +1,10 @@
 // src/app/api/ai/generate-form/route.ts
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import {
+  ALLOWED_FIELD_TYPES,
+  normaliseDeadline,
+  normaliseGeneratedFields,
+} from '@/lib/ai-form';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
@@ -46,11 +51,20 @@ Return a complete form configuration as JSON with this exact structure:
   "rejection_email_message": "Thank you {{name}}, ..."
 }
 
+Rules for fields:
+- "field_type" must be exactly one of: ${ALLOWED_FIELD_TYPES.join(", ")}. Never use any other value (for example, use "select" for a dropdown).
+- Every "select", "radio" and "checkbox" field must include an "options" array of short choices.
+- "deadline" is null unless the user gave a date, then use ISO format such as 2026-12-31T23:59.
+
 Make it relevant to marine science professionals.`;
 
     const result = await model.generateContent(prompt);
     const text = result.response.text().trim();
     const config = JSON.parse(text);
+
+    // Keep the assistant's output within what the form builder accepts.
+    config.fields = normaliseGeneratedFields(config.fields);
+    config.deadline = normaliseDeadline(config.deadline);
 
     return Response.json(config);
   } catch (error: any) {
