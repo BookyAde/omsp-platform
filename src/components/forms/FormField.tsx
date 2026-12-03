@@ -6,6 +6,7 @@ import type { FormFieldDraft, FieldType } from "@/types";
 
 interface FormFieldProps {
   field: FormFieldDraft;
+  formTitle?: string;
   isFirst: boolean;
   isLast: boolean;
   onUpdate: (updates: Partial<FormFieldDraft>) => void;
@@ -15,6 +16,7 @@ interface FormFieldProps {
 
 export default function FormField({
   field,
+  formTitle = "",
   isFirst,
   isLast,
   onUpdate,
@@ -22,6 +24,35 @@ export default function FormField({
   onMove,
 }: FormFieldProps) {
   const [expanded, setExpanded] = useState(true);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestError, setSuggestError] = useState("");
+
+  async function suggestOptions() {
+    setSuggesting(true);
+    setSuggestError("");
+
+    try {
+      const res = await fetch("/api/ai/generate-form", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "options",
+          label: field.label || "Untitled question",
+          field_type: field.field_type,
+          form_title: formTitle,
+          existing: field.options ?? [],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No suggestions right now.");
+
+      onUpdate({ options: [...(field.options ?? []), ...data.options] });
+    } catch (e: any) {
+      setSuggestError(e.message);
+    } finally {
+      setSuggesting(false);
+    }
+  }
   const hasOptions = ["select", "radio", "checkbox"].includes(field.field_type);
 
   function handleOptionChange(index: number, value: string) {
@@ -224,13 +255,24 @@ export default function FormField({
                   </div>
                 ))}
 
-                <button
-                  type="button"
-                  onClick={addOption}
-                  className="text-teal-400 hover:text-teal-300 text-xs font-medium transition-colors mt-1"
-                >
-                  + Add option
-                </button>
+                <div className="flex items-center gap-4 mt-1">
+                  <button
+                    type="button"
+                    onClick={addOption}
+                    className="text-teal-400 hover:text-teal-300 text-xs font-medium transition-colors"
+                  >
+                    + Add option
+                  </button>
+                  <button
+                    type="button"
+                    onClick={suggestOptions}
+                    disabled={suggesting}
+                    className="text-slate-400 hover:text-white text-xs font-medium transition-colors disabled:opacity-50"
+                  >
+                    {suggesting ? "Thinking..." : "Suggest options with AI"}
+                  </button>
+                </div>
+                {suggestError && <p className="text-red-400 text-xs mt-1">{suggestError}</p>}
               </div>
             </div>
           )}

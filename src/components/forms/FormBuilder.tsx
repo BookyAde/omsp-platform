@@ -9,6 +9,8 @@ import type { FieldType, FormStatus, FormFieldDraft } from "@/types";
 import FormField from "./FormField";
 import FormPreview from "./FormPreview";
 import AIFormAssistant from "./AIFormAssistant";
+import AIHelpers from "./AIHelpers";
+import type { AIBlueprint, AIField } from "@/lib/ai-form";
 import { Sparkles } from "lucide-react";
 
 interface FormBuilderProps {
@@ -109,42 +111,61 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     setTimeout(() => toast.remove(), 4000);
   };
 
-  // Handle Full AI Generated Form
-  const handleFormGenerated = (config: any) => {
-    if (config.title) setTitle(config.title);
-    if (config.description) setDescription(config.description);
-    if (config.visibility) setVisibility(config.visibility);
-    if (typeof config.requires_review === "boolean") setRequiresReview(config.requires_review);
-    if (typeof config.generate_qr === "boolean") setGenerateQr(config.generate_qr);
-    if (config.form_mode) setFormMode(config.form_mode);
-    if (config.deadline) setDeadline(config.deadline);
+  // Apply the version the admin picked in the AI Form Studio
+  const handleBlueprintApply = (b: AIBlueprint) => {
+    setTitle(b.title);
+    if (!slugEdited || !slug) setSlug(b.slug || slugify(b.title));
+    setDescription(b.description);
+    setVisibility(b.visibility);
+    setRequiresReview(b.requires_review);
+    setGenerateQr(b.generate_qr);
+    setFormMode(b.form_mode);
+    setDeadline(b.deadline ?? "");
 
-    if (typeof config.approval_email_enabled === "boolean") setApprovalEmailEnabled(config.approval_email_enabled);
-    if (config.approval_email_subject) setApprovalEmailSubject(config.approval_email_subject);
-    if (config.approval_email_message) setApprovalEmailMessage(config.approval_email_message);
+    setApprovalEmailEnabled(b.approval_email_enabled);
+    setApprovalEmailSubject(b.approval_email_subject);
+    setApprovalEmailMessage(b.approval_email_message);
+    setRejectionEmailEnabled(b.rejection_email_enabled);
+    setRejectionEmailSubject(b.rejection_email_subject);
+    setRejectionEmailMessage(b.rejection_email_message);
 
-    if (typeof config.rejection_email_enabled === "boolean") setRejectionEmailEnabled(config.rejection_email_enabled);
-    if (config.rejection_email_subject) setRejectionEmailSubject(config.rejection_email_subject);
-    if (config.rejection_email_message) setRejectionEmailMessage(config.rejection_email_message);
-
-    if (config.fields && Array.isArray(config.fields)) {
-      const newFields = config.fields.map((f: any, index: number) => ({
+    setFields(
+      b.fields.map((f, index) => ({
         id: generateId(),
-        label: f.label || "Untitled Field",
-        field_type: f.field_type || "text",
-        placeholder: f.placeholder || null,
-        required: f.required ?? false,
-        options: f.options || null,
+        label: f.label,
+        field_type: f.field_type,
+        placeholder: f.placeholder,
+        required: f.required,
+        options: f.options,
         field_order: index,
         is_active: true,
-        step: "General",
-        accepted_types: f.accepted_types || [],
-        max_size_mb: f.max_size_mb ?? 5,
-      }));
-      setFields(newFields);
-    }
+        step: f.step,
+        accepted_types: [],
+        max_size_mb: 5,
+      }))
+    );
 
-    showToast("✅ Full form generated successfully with AI!", "success");
+    showToast("Form loaded. Review it, then save.", "success");
+  };
+
+  // Add one AI suggested question to the end of the form
+  const addSuggestedField = (f: AIField) => {
+    setFields((prev) => [
+      ...prev,
+      {
+        id: generateId(),
+        label: f.label,
+        field_type: f.field_type,
+        placeholder: f.placeholder,
+        required: f.required,
+        options: f.options,
+        field_order: prev.length,
+        is_active: true,
+        step: formMode === "multi_step" ? f.step : "General",
+        accepted_types: [],
+        max_size_mb: 5,
+      },
+    ]);
   };
 
   function handleTitleChange(value: string) {
@@ -391,7 +412,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
                 className="w-full mb-6 flex items-center justify-center gap-2 bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 text-white py-3 rounded-xl font-medium transition-all"
               >
                 <Sparkles size={18} />
-                ✦ AI Generate Form
+                AI Form Studio
               </button>
 
               <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
@@ -413,6 +434,14 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
           </div>
 
           <div className="lg:col-span-3 space-y-3">
+            <AIHelpers
+              title={title}
+              description={description}
+              formMode={formMode}
+              fields={fields}
+              onPickTitle={handleTitleChange}
+              onAddField={addSuggestedField}
+            />
             {fields.length === 0 ? (
               <div className="glass-card p-16 text-center border-dashed border-ocean-600/40">
                 <p className="text-slate-500 text-sm">
@@ -424,6 +453,7 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
                 <FormField
                   key={field.id}
                   field={field}
+                  formTitle={title}
                   isFirst={index === 0}
                   isLast={index === fields.length - 1}
                   onUpdate={(updates) => updateField(field.id, updates)}
@@ -756,7 +786,7 @@ Regards,
       <AIFormAssistant
         isOpen={showAIAssistant}
         onClose={() => setShowAIAssistant(false)}
-        onFormGenerated={handleFormGenerated}
+        onApply={handleBlueprintApply}
       />
     </div>
   );

@@ -81,11 +81,12 @@ export function normaliseGeneratedFields(fields: unknown) {
     }
 
     return {
-      label: String(raw?.label ?? "").trim() || `Question ${index + 1}`,
+      label: String(raw?.label ?? "").trim().slice(0, 200) || `Question ${index + 1}`,
       field_type,
-      placeholder: raw?.placeholder ? String(raw.placeholder) : null,
+      placeholder: raw?.placeholder ? String(raw.placeholder).slice(0, 200) : null,
       required: raw?.required === true,
       options,
+      step: String(raw?.step ?? "").trim().slice(0, 100) || "General",
     };
   });
 }
@@ -98,4 +99,164 @@ export function normaliseDeadline(value: unknown): string | null {
   if (Number.isNaN(date.getTime())) return null;
 
   return date.toISOString().slice(0, 16);
+}
+
+
+// ─── Shapes the AI Form Studio returns ────────────────────────────────────────
+
+export interface AIField {
+  label: string;
+  field_type: FieldType;
+  required: boolean;
+  placeholder: string | null;
+  options: string[] | null;
+  step: string;
+}
+
+export interface AISuggestedField extends AIField {
+  reason: string;
+}
+
+export interface AIBlueprint {
+  id: string;
+  label: string;
+  summary: string;
+  title: string;
+  slug: string;
+  description: string;
+  visibility: "public" | "private";
+  requires_review: boolean;
+  generate_qr: boolean;
+  form_mode: "single_page" | "multi_step";
+  deadline: string | null;
+  approval_email_enabled: boolean;
+  approval_email_subject: string;
+  approval_email_message: string;
+  rejection_email_enabled: boolean;
+  rejection_email_subject: string;
+  rejection_email_message: string;
+  fields: AIField[];
+}
+
+export interface AITitleSuggestion {
+  title: string;
+  slug: string;
+}
+
+function makeSlug(text: string) {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 100);
+}
+
+const text = (value: unknown, max: number, fallback = "") =>
+  String(value ?? "").trim().slice(0, max) || fallback;
+
+/**
+ * Turns one raw AI variant into a form that is safe to load into the builder.
+ * Returns null when it is too thin to be worth showing.
+ */
+export function normaliseBlueprint(raw: any, index: number): AIBlueprint | null {
+  if (!raw || typeof raw !== "object") return null;
+
+  let fields = normaliseGeneratedFields(raw.fields).slice(0, 30) as AIField[];
+  if (fields.length < 2) return null;
+
+  // Approval emails and the duplicate check both need an email question.
+  if (!fields.some((f) => f.field_type === "email")) {
+    fields = [
+      fields[0],
+      {
+        label: "Email Address",
+        field_type: "email",
+        required: true,
+        placeholder: "you@example.com",
+        options: null,
+        step: fields[0].step,
+      },
+      ...fields.slice(1),
+    ];
+  }
+
+  const steps = new Set(fields.map((f) => f.step));
+  const wantsSteps = raw.form_mode === "multi_step" && steps.size > 1;
+
+  if (!wantsSteps) {
+    fields = fields.map((f) => ({ ...f, step: "General" }));
+  }
+
+  const title = text(raw.title, 200, "Untitled form");
+  const ids = ["quick", "standard", "detailed"];
+
+  return {
+    id: text(raw.id, 20, ids[index] ?? `v${index + 1}`),
+    label: text(raw.label, 40, `Version ${index + 1}`),
+    summary: text(raw.summary, 300),
+    title,
+    slug: makeSlug(text(raw.slug, 100) || title),
+    description: text(raw.description, 2000),
+    visibility: raw.visibility === "private" ? "private" : "public",
+    requires_review: raw.requires_review === true,
+    generate_qr: raw.generate_qr === true,
+    form_mode: wantsSteps ? "multi_step" : "single_page",
+    deadline: normaliseDeadline(raw.deadline),
+    approval_email_enabled: raw.approval_email_enabled !== false,
+    approval_email_subject: text(raw.approval_email_subject, 300, "Your application has been approved"),
+    approval_email_message: text(
+      raw.approval_email_message,
+      8000,
+      "Hello {{name}}, thank you for applying. We are pleased to confirm your application has been approved."
+    ),
+    rejection_email_enabled: raw.rejection_email_enabled === true,
+    rejection_email_subject: text(raw.rejection_email_subject, 300, "Update on your application"),
+    rejection_email_message: text(
+      raw.rejection_email_message,
+      8000,
+      "Hello {{name}}, thank you for your interest. After careful review we are unable to proceed with your application at this time."
+    ),
+    fields,
+  };
+}
+
+export function normaliseTitles(raw: any): AITitleSuggestion[] {
+  const list = Array.isArray(raw?.titles) ? raw.titles : [];
+
+  return list
+    .map((t: any) => {
+      const title = text(typeof t === "string" ? t : t?.title, 200);
+      return title ? { title, slug: makeSlug(title) } : null;
+    })
+    .filter(Boolean)
+    .slice(0, 8) as AITitleSuggestion[];
+}
+
+export function normaliseOptions(raw: any, existing: string[] = []): string[] {
+  const list = Array.isArray(raw?.options) ? raw.options : [];
+  const have = new Set(existing.map((o) => o.toLowerCase()));
+  const out: string[] = [];
+
+  for (const o of list) {
+    const value = text(o, 200);
+    if (value && !have.has(value.toLowerCase())) {
+      have.add(value.toLowerCase());
+      out.push(value);
+    }
+  }
+
+  return out.slice(0, 12);
+}
+
+export function normaliseSuggestions(raw: any): AISuggestedField[] {
+  const list = Array.isArray(raw?.suggestions) ? raw.suggestions : [];
+  const fields = normaliseGeneratedFields(list.slice(0, 8));
+
+  return fields.map((field, i) => ({
+    ...(field as AIField),
+    reason: text(list[i]?.reason, 200),
+  }));
 }
