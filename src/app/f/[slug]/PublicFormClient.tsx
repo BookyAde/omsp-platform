@@ -202,25 +202,19 @@ export default function PublicFormClient({ form, preview = false }: PublicFormCl
   }
 
   async function uploadFile(field: FormField, file: File) {
-    const supabase = createBrowserClient();
+    const body = new FormData();
+    body.append("form_id", form.id);
+    body.append("field_id", field.id);
+    body.append("file", file);
 
-    const fileExt = file.name.split(".").pop()?.toLowerCase() ?? "file";
-    const safeFileName = `${crypto.randomUUID()}.${fileExt}`;
-    const filePath = `forms/${form.id}/${field.id}/${safeFileName}`;
+    const res = await fetch("/api/forms/upload", { method: "POST", body });
+    const data = await res.json().catch(() => ({}));
 
-    const { error } = await supabase.storage
-      .from("form-uploads")
-      .upload(filePath, file, {
-        cacheControl: "3600",
-        upsert: false,
-      });
-
-    if (error) {
-      console.error("Supabase file upload error:", error);
-      throw new Error(`Failed to upload "${field.label}": ${error.message}`);
+    if (!res.ok || !data.path) {
+      throw new Error(data.error || `Failed to upload "${field.label}".`);
     }
 
-    return filePath;
+    return data.path as string;
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {

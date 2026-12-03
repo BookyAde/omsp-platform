@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 
 type CookieToSet = {
   name: string;
@@ -59,6 +60,26 @@ export async function middleware(request: NextRequest) {
     const loginUrl = new URL("/admin/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // A session alone is not enough: the account must also hold the admin role.
+  // The service-role client bypasses RLS so the lookup is always accurate.
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (serviceKey) {
+    const lookup = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: profile } = await lookup
+      .from("profiles")
+      .select("role")
+      .eq("id", session.user.id)
+      .maybeSingle();
+
+    if (profile?.role !== "admin") {
+      const loginUrl = new URL("/admin/login", request.url);
+      loginUrl.searchParams.set("error", "not_admin");
+      return NextResponse.redirect(loginUrl);
+    }
   }
 
   return response;

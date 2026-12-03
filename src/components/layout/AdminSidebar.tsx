@@ -1,5 +1,6 @@
 "use client";
 
+import { ADMIN_VERSION, ADMIN_VERSION_NOTE } from "@/lib/admin-version";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Logo from "./Logo";
@@ -161,6 +162,12 @@ export default function AdminSidebar({ open = false, onClose, user, counts }: Ad
             <Icon name="external" className="h-3.5 w-3.5" />
             View public site
           </Link>
+          <p
+            className="mt-1 text-center text-[11px] font-medium tracking-wide text-slate-600"
+            title={ADMIN_VERSION_NOTE}
+          >
+            OMSP Admin {ADMIN_VERSION}
+          </p>
         </div>
       </aside>
     </>

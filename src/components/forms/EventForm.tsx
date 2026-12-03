@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createBrowserClient } from "@/lib/supabase";
 import QRCode from "qrcode";
 import { useDraft } from "@/hooks/useDraft";
 import DraftNotice from "./DraftNotice";
@@ -30,7 +29,6 @@ export default function EventForm({
   publishedForms,
 }: EventFormProps) {
   const router = useRouter();
-  const supabase = createBrowserClient();
 
   const isEdit = !!event?.id;
 
@@ -124,25 +122,15 @@ export default function EventForm({
       setUploadingImage(true);
       setError("");
 
-      const fileExt = file.name.split(".").pop();
-      const fileName = `${Date.now()}.${fileExt}`;
-      const filePath = `events/${fileName}`;
-
-      const { error } = await supabase.storage
-        .from("event-images")
-        .upload(filePath, file);
-
-      if (error) {
-        throw error;
-      }
-
-      const { data } = supabase.storage
-        .from("event-images")
-        .getPublicUrl(filePath);
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/events/upload", { method: "POST", body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.error || "Failed to upload image.");
 
       setForm((prev) => ({
         ...prev,
-        cover_image_url: data.publicUrl,
+        cover_image_url: data.url,
       }));
     } catch (err: any) {
       console.error(err);
