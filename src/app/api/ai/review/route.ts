@@ -1,8 +1,12 @@
 // src/app/api/ai/review/route.ts
 import { reviewSubmission } from '@/lib/ai';
 import { createServerSupabaseClient } from '@/lib/supabase';
+import { requireAdmin } from '@/lib/server-utils';
 
 export async function POST(request: Request) {
+  const authError = await requireAdmin();
+  if (authError) return authError;
+
   try {
     const { submissionId, submissionData } = await request.json();
 

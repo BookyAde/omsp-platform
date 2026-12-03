@@ -1,5 +1,6 @@
 // src/app/api/ai/generate-form/route.ts
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { requireAdmin } from '@/lib/server-utils';
 import {
   ALLOWED_FIELD_TYPES,
   normaliseDeadline,
@@ -9,6 +10,10 @@ import {
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 export async function POST(request: Request) {
+  // Only signed-in admins may use the AI. Anyone else would spend our quota.
+  const authError = await requireAdmin();
+  if (authError) return authError;
+
   try {
     const { description } = await request.json();
 
