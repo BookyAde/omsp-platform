@@ -1,7 +1,8 @@
 // src/app/admin/(protected)/certificates/page.tsx
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase";
-import { buttonClass, PageHeader } from "@/components/admin/ui";
+import { PageHeader } from "@/components/admin/ui";
+import { buttonClass } from "@/components/admin/button-class";
 import Icon from "@/components/admin/Icon";
 import CertificateList from "./components/CertificateList";
 

@@ -1,6 +1,7 @@
 // src/app/admin/(protected)/broadcasts/page.tsx
 import Link from "next/link";
-import { buttonClass, PageHeader } from "@/components/admin/ui";
+import { PageHeader } from "@/components/admin/ui";
+import { buttonClass } from "@/components/admin/button-class";
 import Icon from "@/components/admin/Icon";
 import BroadcastHistoryClient from "./BroadcastHistoryClient";
 import { createAdminClient, createServerSupabaseClient } from "@/lib/supabase";
