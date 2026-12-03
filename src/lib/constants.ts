@@ -108,6 +108,9 @@ export const FIELD_TYPE_LABELS: Record<string, string> = {
   checkbox: "Checkboxes",
   date: "Date Picker",
   file: "File Upload",
+  number: "Number",
+  url: "Web Link (URL)",
+  header: "Section Header / Info",
 };
 
 // ─── Sponsor tiers ────────────────────────────────────────────────────────────

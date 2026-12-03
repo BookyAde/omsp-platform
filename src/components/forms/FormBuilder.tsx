@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { slugify, generateId } from "@/lib/utils";
 import { FIELD_TYPE_LABELS } from "@/lib/constants";
-import type { FieldType, FormStatus, FormFieldDraft } from "@/types";
+import type { FieldType, FormStatus, FormFieldDraft, FormStep } from "@/types";
+import StepManager from "./StepManager";
 import FormField from "./FormField";
 import FormPreview from "./FormPreview";
 import AIFormAssistant from "./AIFormAssistant";
@@ -27,6 +28,12 @@ interface FormBuilderProps {
     generate_qr?: boolean;
     form_mode?: "single_page" | "multi_step";
     deadline: string | null;
+    steps?: FormStep[] | null;
+    opens_at?: string | null;
+    max_responses?: number | null;
+    success_title?: string | null;
+    success_message?: string | null;
+    redirect_url?: string | null;
     fields: FormFieldDraft[];
 
     approval_email_enabled?: boolean;
@@ -39,6 +46,58 @@ interface FormBuilderProps {
 }
 
 type Tab = "build" | "preview" | "settings";
+
+function toLocalInput(iso: string | null | undefined) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function toIso(local: string) {
+  if (!local) return null;
+  const d = new Date(local);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function Toggle({
+  checked,
+  onChange,
+  title,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="w-full flex items-center justify-between gap-4 text-left py-1"
+    >
+      <span>
+        <span className="block text-sm text-white">{title}</span>
+        <span className="block text-xs text-slate-500 mt-0.5">{hint}</span>
+      </span>
+      <span
+        className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors ${
+          checked ? "bg-teal-500" : "bg-ocean-700"
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
+            checked ? "left-[22px]" : "left-0.5"
+          }`}
+        />
+      </span>
+    </button>
+  );
+}
 
 export default function FormBuilder({ initialData }: FormBuilderProps) {
   const router = useRouter();
@@ -53,6 +112,13 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
   const [generateQr, setGenerateQr] = useState(false);
   const [formMode, setFormMode] = useState<"single_page" | "multi_step">("single_page");
   const [deadline, setDeadline] = useState("");
+  const [opensAt, setOpensAt] = useState("");
+  const [maxResponses, setMaxResponses] = useState("");
+  const [successTitle, setSuccessTitle] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [redirectUrl, setRedirectUrl] = useState("");
+  const [stepMeta, setStepMeta] = useState<FormStep[]>([]);
+  const [dragId, setDragId] = useState<string | null>(null);
   const [slugEdited, setSlugEdited] = useState(isEdit);
   const [fields, setFields] = useState<FormFieldDraft[]>([]);
   const [activeTab, setActiveTab] = useState<Tab>("build");
@@ -81,7 +147,15 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     setRequiresReview(initialData.requires_review ?? false);
     setGenerateQr(initialData.generate_qr ?? false);
     setFormMode(initialData.form_mode ?? "single_page");
-    setDeadline(initialData.deadline ? initialData.deadline.slice(0, 16) : "");
+    setDeadline(toLocalInput(initialData.deadline));
+    setOpensAt(toLocalInput(initialData.opens_at));
+    setMaxResponses(initialData.max_responses ? String(initialData.max_responses) : "");
+    setSuccessTitle(initialData.success_title ?? "");
+    setSuccessMessage(initialData.success_message ?? "");
+    setRedirectUrl(initialData.redirect_url ?? "");
+    setStepMeta(
+      (initialData.steps ?? []).map((s) => ({ name: s.name, description: s.description ?? "" }))
+    );
 
     setApprovalEmailEnabled(initialData.approval_email_enabled ?? true);
     setApprovalEmailSubject(initialData.approval_email_subject ?? "");
@@ -107,12 +181,14 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     () => ({
       title, slug, slugEdited, description, status, visibility, requiresReview,
       generateQr, formMode, deadline, fields,
+      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta,
       approvalEmailEnabled, approvalEmailSubject, approvalEmailMessage,
       rejectionEmailEnabled, rejectionEmailSubject, rejectionEmailMessage,
     }),
     [
       title, slug, slugEdited, description, status, visibility, requiresReview,
       generateQr, formMode, deadline, fields,
+      opensAt, maxResponses, successTitle, successMessage, redirectUrl, stepMeta,
       approvalEmailEnabled, approvalEmailSubject, approvalEmailMessage,
       rejectionEmailEnabled, rejectionEmailSubject, rejectionEmailMessage,
     ]
@@ -127,6 +203,9 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
       setVisibility(d.visibility); setRequiresReview(d.requiresReview);
       setGenerateQr(d.generateQr); setFormMode(d.formMode);
       setDeadline(d.deadline); setFields(d.fields);
+      setOpensAt(d.opensAt ?? ""); setMaxResponses(d.maxResponses ?? "");
+      setSuccessTitle(d.successTitle ?? ""); setSuccessMessage(d.successMessage ?? "");
+      setRedirectUrl(d.redirectUrl ?? ""); setStepMeta(d.stepMeta ?? []);
       setApprovalEmailEnabled(d.approvalEmailEnabled);
       setApprovalEmailSubject(d.approvalEmailSubject);
       setApprovalEmailMessage(d.approvalEmailMessage);
@@ -153,6 +232,101 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     setTimeout(() => toast.remove(), 4000);
   };
 
+  // Steps: the saved order and notes, plus any step a question points at
+  const stepList: FormStep[] = useMemo(() => {
+    const list = [...stepMeta];
+    for (const f of fields) {
+      const name = f.step || "General";
+      if (!list.some((s) => s.name === name)) list.push({ name, description: "" });
+    }
+    return list.length ? list : [{ name: "General", description: "" }];
+  }, [stepMeta, fields]);
+
+  const stepCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const f of fields) {
+      const name = f.step || "General";
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return counts;
+  }, [fields]);
+
+  function sortFieldsByStepOrder(list: FormFieldDraft[], order: FormStep[]) {
+    const rank = (name: string) => {
+      const i = order.findIndex((s) => s.name === name);
+      return i === -1 ? order.length : i;
+    };
+    return [...list]
+      .map((f, i) => ({ f, i }))
+      .sort((a, b) => rank(a.f.step || "General") - rank(b.f.step || "General") || a.i - b.i)
+      .map(({ f }, idx) => ({ ...f, field_order: idx }));
+  }
+
+  function renameStep(oldName: string, newName: string) {
+    if (stepList.some((s) => s.name.toLowerCase() === newName.toLowerCase() && s.name !== oldName)) {
+      showToast("A step with that name already exists.", "error");
+      return;
+    }
+    setStepMeta(stepList.map((s) => (s.name === oldName ? { ...s, name: newName } : s)));
+    setFields((prev) => prev.map((f) => ((f.step || "General") === oldName ? { ...f, step: newName } : f)));
+  }
+
+  function describeStep(name: string, description: string) {
+    setStepMeta(stepList.map((s) => (s.name === name ? { ...s, description } : s)));
+  }
+
+  function moveStep(name: string, direction: "up" | "down") {
+    const i = stepList.findIndex((s) => s.name === name);
+    const j = direction === "up" ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= stepList.length) return;
+    const next = [...stepList];
+    [next[i], next[j]] = [next[j], next[i]];
+    setStepMeta(next);
+    setFields((prev) => sortFieldsByStepOrder(prev, next));
+  }
+
+  function addStep(name: string) {
+    setStepMeta([...stepList, { name, description: "" }]);
+  }
+
+  function removeStep(name: string) {
+    const rest = stepList.filter((s) => s.name !== name);
+    if (rest.length === 0) return;
+    setStepMeta(rest);
+    setFields((prev) => prev.map((f) => ((f.step || "General") === name ? { ...f, step: rest[0].name } : f)));
+  }
+
+  function duplicateField(id: string) {
+    setFields((prev) => {
+      const i = prev.findIndex((f) => f.id === id);
+      if (i < 0) return prev;
+      const src = prev[i];
+      const copy: FormFieldDraft = {
+        ...src,
+        id: generateId(),
+        label: `${src.label} (copy)`,
+        options: src.options ? [...src.options] : null,
+      };
+      const next = [...prev];
+      next.splice(i + 1, 0, copy);
+      return next.map((f, idx) => ({ ...f, field_order: idx }));
+    });
+  }
+
+  function dropOn(targetId: string) {
+    if (!dragId || dragId === targetId) return;
+    setFields((prev) => {
+      const from = prev.findIndex((f) => f.id === dragId);
+      const to = prev.findIndex((f) => f.id === targetId);
+      if (from < 0 || to < 0) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next.map((f, idx) => ({ ...f, field_order: idx }));
+    });
+    setDragId(null);
+  }
+
   // Apply the version the admin picked in the AI Form Studio
   const handleBlueprintApply = (b: AIBlueprint) => {
     setTitle(b.title);
@@ -163,6 +337,9 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
     setGenerateQr(b.generate_qr);
     setFormMode(b.form_mode);
     setDeadline(b.deadline ?? "");
+    setStepMeta(
+      Array.from(new Set(b.fields.map((f) => f.step))).map((name) => ({ name, description: "" }))
+    );
 
     setApprovalEmailEnabled(b.approval_email_enabled);
     setApprovalEmailSubject(b.approval_email_subject);
@@ -184,6 +361,9 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
         step: f.step,
         accepted_types: [],
         max_size_mb: 5,
+        help_text: null,
+        min_length: null,
+        max_length: null,
       }))
     );
 
@@ -203,9 +383,12 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
         options: f.options,
         field_order: prev.length,
         is_active: true,
-        step: formMode === "multi_step" ? f.step : "General",
+        step: f.step || "General",
         accepted_types: [],
         max_size_mb: 5,
+        help_text: null,
+        min_length: null,
+        max_length: null,
       },
     ]);
   };
@@ -232,9 +415,12 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
         : null,
       field_order: fields.length,
       is_active: true,
-      step: "General",
+      step: fields[fields.length - 1]?.step ?? stepList[0]?.name ?? "General",
       accepted_types: type === "file" ? [] : null,
       max_size_mb: type === "file" ? 5 : null,
+      help_text: null,
+      min_length: null,
+      max_length: null,
     };
 
     setFields((prev) => [...prev, newField]);
@@ -302,7 +488,13 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
         requires_review: requiresReview,
         generate_qr: generateQr,
         form_mode: formMode,
-        deadline: deadline || null,
+        deadline: toIso(deadline),
+        opens_at: toIso(opensAt),
+        max_responses: maxResponses ? Math.max(1, Math.floor(Number(maxResponses))) : null,
+        success_title: successTitle.trim() || null,
+        success_message: successMessage.trim() || null,
+        redirect_url: redirectUrl.trim() || null,
+        steps: stepList.filter((s) => (stepCounts[s.name] ?? 0) > 0 || s.description),
 
         approval_email_enabled: approvalEmailEnabled,
         approval_email_subject: approvalEmailSubject.trim() || null,
@@ -487,6 +679,17 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
               onPickTitle={handleTitleChange}
               onAddField={addSuggestedField}
             />
+            {formMode === "multi_step" && fields.length > 0 && (
+              <StepManager
+                steps={stepList}
+                counts={stepCounts}
+                onRename={renameStep}
+                onDescribe={describeStep}
+                onMove={moveStep}
+                onAdd={addStep}
+                onRemove={removeStep}
+              />
+            )}
             {fields.length === 0 ? (
               <div className="glass-card p-16 text-center border-dashed border-ocean-600/40">
                 <p className="text-slate-500 text-sm">
@@ -495,16 +698,33 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
               </div>
             ) : (
               fields.map((field, index) => (
-                <FormField
+                <div
                   key={field.id}
+                  onDragOver={(e) => dragId && e.preventDefault()}
+                  onDrop={() => dropOn(field.id)}
+                  className={dragId === field.id ? "opacity-40" : ""}
+                >
+                <FormField
                   field={field}
                   formTitle={title}
+                  showStep={formMode === "multi_step"}
+                  stepNames={stepList.map((s) => s.name)}
+                  onDuplicate={() => duplicateField(field.id)}
+                  dragHandle={{
+                    draggable: true,
+                    onDragStart: (e) => {
+                      e.dataTransfer.effectAllowed = "move";
+                      setDragId(field.id);
+                    },
+                    onDragEnd: () => setDragId(null),
+                  }}
                   isFirst={index === 0}
                   isLast={index === fields.length - 1}
                   onUpdate={(updates) => updateField(field.id, updates)}
                   onRemove={() => removeField(field.id)}
                   onMove={(direction) => moveField(field.id, direction)}
                 />
+                </div>
               ))
             )}
           </div>
@@ -517,6 +737,8 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
             title={title || "Untitled Form"}
             description={description}
             fields={fields}
+            formMode={formMode}
+            steps={stepList}
           />
         </div>
       )}
@@ -549,28 +771,20 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
               </select>
             </div>
 
-            <div>
-              <label className="form-label">Requires Review</label>
-              <select
-                className="form-input"
-                value={requiresReview ? "yes" : "no"}
-                onChange={(e) => setRequiresReview(e.target.value === "yes")}
-              >
-                <option value="no">No, just collect submissions</option>
-                <option value="yes">Yes, admin must approve</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="form-label">QR Code</label>
-              <select
-                className="form-input"
-                value={generateQr ? "yes" : "no"}
-                onChange={(e) => setGenerateQr(e.target.value === "yes")}
-              >
-                <option value="no">No QR code</option>
-                <option value="yes">Generate QR code</option>
-              </select>
+            <div className="rounded-xl border border-ocean-700/60 p-4 space-y-3">
+              <Toggle
+                checked={requiresReview}
+                onChange={setRequiresReview}
+                title="Admin review"
+                hint="Submissions wait for approval. Off means they are accepted straight away."
+              />
+              <div className="border-t border-ocean-700/40" />
+              <Toggle
+                checked={generateQr}
+                onChange={setGenerateQr}
+                title="QR code"
+                hint="Create a QR code people can scan to open this form."
+              />
             </div>
 
             <div>
@@ -613,14 +827,91 @@ export default function FormBuilder({ initialData }: FormBuilderProps) {
               </div>
             </div>
 
-            <div>
-              <label className="form-label">Deadline</label>
-              <input
-                type="datetime-local"
-                className="form-input"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-              />
+            <div className="rounded-xl border border-ocean-700/60 p-4 space-y-4">
+              <div>
+                <p className="text-sm text-white">Schedule and limits</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Times use your device clock. Leave any of these empty for no limit.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="form-label text-xs">Opens</label>
+                  <input
+                    type="datetime-local"
+                    className="form-input"
+                    value={opensAt}
+                    onChange={(e) => setOpensAt(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="form-label text-xs">Closes (deadline)</label>
+                  <input
+                    type="datetime-local"
+                    className="form-input"
+                    value={deadline}
+                    onChange={(e) => setDeadline(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="form-label text-xs">Maximum responses</label>
+                <input
+                  type="number"
+                  min={1}
+                  className="form-input"
+                  value={maxResponses}
+                  onChange={(e) => setMaxResponses(e.target.value)}
+                  placeholder="Unlimited"
+                />
+                <p className="text-xs text-slate-500 mt-1.5">
+                  The form closes by itself once this many people have responded.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-ocean-700/60 p-4 space-y-4">
+              <div>
+                <p className="text-sm text-white">After submission</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  What people see once they submit. Leave empty to use the default message.
+                </p>
+              </div>
+
+              <div>
+                <label className="form-label text-xs">Thank you title</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={successTitle}
+                  onChange={(e) => setSuccessTitle(e.target.value)}
+                  placeholder="Application Received"
+                />
+              </div>
+
+              <div>
+                <label className="form-label text-xs">Thank you message</label>
+                <textarea
+                  rows={3}
+                  className="form-input resize-none"
+                  value={successMessage}
+                  onChange={(e) => setSuccessMessage(e.target.value)}
+                  placeholder="Your submission has been received. We will be in touch."
+                />
+              </div>
+
+              <div>
+                <label className="form-label text-xs">Redirect to a link afterwards (optional)</label>
+                <input
+                  type="url"
+                  className="form-input"
+                  value={redirectUrl}
+                  onChange={(e) => setRedirectUrl(e.target.value)}
+                  placeholder="https://"
+                />
+              </div>
             </div>
 
             {isEdit && (
@@ -880,6 +1171,9 @@ function FieldIcon({ type }: { type: FieldType }) {
     checkbox: "☑",
     date: "▦",
     file: "↥",
+    number: "1",
+    url: "↗",
+    header: "H",
   };
 
   return (

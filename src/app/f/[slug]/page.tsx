@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase";
+import { createServerSupabaseClient, createAdminClient } from "@/lib/supabase";
 import { isExpired, formatDate } from "@/lib/utils";
 import PublicFormClient from "./PublicFormClient";
 import type { FormWithFields } from "@/types";
@@ -51,6 +51,37 @@ export default async function PublicFormPage({ params }: PageProps) {
   if (!form) notFound();
 
   const expired = isExpired(form.deadline);
+  const notOpenYet = !!form.opens_at && new Date(form.opens_at) > new Date();
+
+  let full = false;
+
+  if (form.max_responses) {
+    const { count } = await createAdminClient()
+      .from("form_submissions")
+      .select("id", { count: "exact", head: true })
+      .eq("form_id", form.id);
+
+    full = (count ?? 0) >= form.max_responses;
+  }
+
+  const closed = expired
+    ? {
+        title: "This form is now closed",
+        message:
+          "Thank you for your interest. This form is no longer accepting responses at this time.",
+      }
+    : notOpenYet
+    ? {
+        title: "This form has not opened yet",
+        message: `Responses open on ${formatDate(form.opens_at as string)}. Please check back then.`,
+      }
+    : full
+    ? {
+        title: "This form is full",
+        message:
+          "It has reached its response limit and is no longer accepting responses.",
+      }
+    : null;
 
   return (
     <div className="min-h-screen bg-ocean-950 text-white">
@@ -109,7 +140,7 @@ export default async function PublicFormPage({ params }: PageProps) {
           </div>
         </section>
 
-        {expired ? (
+        {closed ? (
           <div className="border-2 border-dashed border-ocean-600 p-10 text-center sm:p-12">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center bg-red-500/10">
               <svg
@@ -128,12 +159,11 @@ export default async function PublicFormPage({ params }: PageProps) {
             </div>
 
             <h2 className="mb-2 font-display text-2xl text-white">
-              This form is now closed
+              {closed.title}
             </h2>
 
             <p className="mx-auto max-w-md text-sm leading-relaxed text-slate-400">
-              Thank you for your interest. This form is no longer accepting
-              responses at this time.
+              {closed.message}
             </p>
 
             <a

@@ -16,6 +16,8 @@ export const ALLOWED_FIELD_TYPES = [
   "checkbox",
   "date",
   "file",
+  "number",
+  "url",
 ] as const;
 
 type FieldType = (typeof ALLOWED_FIELD_TYPES)[number];
@@ -40,9 +42,9 @@ const TYPE_ALIASES: Record<string, FieldType> = {
   tel: "phone",
   telephone: "phone",
   mobile: "phone",
-  number: "text",
-  url: "text",
-  link: "text",
+  number: "number",
+  url: "url",
+  link: "url",
   string: "text",
   datetime: "date",
   upload: "file",

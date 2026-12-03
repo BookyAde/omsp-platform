@@ -1,12 +1,16 @@
-import type { FormFieldDraft } from "@/types";
+import type { FormFieldDraft, FormStep } from "@/types";
 
 interface FormPreviewProps {
   title:       string;
   description: string;
   fields:      FormFieldDraft[];
+  formMode?:   "single_page" | "multi_step";
+  steps?:      FormStep[];
 }
 
-export default function FormPreview({ title, description, fields }: FormPreviewProps) {
+export default function FormPreview({ title, description, fields, formMode = "single_page", steps = [] }: FormPreviewProps) {
+  const multi = formMode === "multi_step";
+  let questionNo = 0;
   return (
     <div className="glass-card p-8">
       {/* Preview badge */}
@@ -29,9 +33,28 @@ export default function FormPreview({ title, description, fields }: FormPreviewP
         </p>
       ) : (
         <div className="space-y-5">
-          {fields.map((field) => (
-            <PreviewField key={field.id} field={field} />
-          ))}
+          {fields.map((field, i) => {
+            const stepName = field.step || "General";
+            const startsStep = multi && (i === 0 || (fields[i - 1].step || "General") !== stepName);
+            const meta = steps.find((s) => s.name === stepName);
+            if (field.field_type !== "header") questionNo += 1;
+
+            return (
+              <div key={field.id} className="space-y-5">
+                {startsStep && (
+                  <div className="pt-2 border-t border-ocean-700/40">
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-teal-400 mt-4">
+                      {stepName}
+                    </p>
+                    {meta?.description && (
+                      <p className="text-slate-400 text-xs mt-1">{meta.description}</p>
+                    )}
+                  </div>
+                )}
+                <PreviewField field={field} number={field.field_type === "header" ? 0 : questionNo} />
+              </div>
+            );
+          })}
 
           <div className="pt-4">
             <div className="w-full py-3.5 rounded-lg bg-teal-500/20 border border-teal-500/30
@@ -45,7 +68,18 @@ export default function FormPreview({ title, description, fields }: FormPreviewP
   );
 }
 
-function PreviewField({ field }: { field: FormFieldDraft }) {
+function PreviewField({ field }: { field: FormFieldDraft; number?: number }) {
+  if (field.field_type === "header") {
+    return (
+      <div className="border-l-4 border-teal-500/60 pl-4 py-1">
+        <h3 className="font-display text-lg text-white">{field.label}</h3>
+        {field.help_text && (
+          <p className="text-slate-400 text-sm mt-1 whitespace-pre-line">{field.help_text}</p>
+        )}
+      </div>
+    );
+  }
+
   const labelEl = (
     <label className="form-label flex items-center gap-1">
       {field.label}
@@ -53,11 +87,16 @@ function PreviewField({ field }: { field: FormFieldDraft }) {
     </label>
   );
 
+  const help = field.help_text ? (
+    <p className="text-slate-500 text-xs mb-2 whitespace-pre-line">{field.help_text}</p>
+  ) : null;
+
   switch (field.field_type) {
     case "textarea":
       return (
         <div>
           {labelEl}
+          {help}
           <textarea
             disabled rows={4}
             className="form-input resize-none cursor-not-allowed opacity-70"
@@ -70,6 +109,7 @@ function PreviewField({ field }: { field: FormFieldDraft }) {
       return (
         <div>
           {labelEl}
+          {help}
           <select disabled className="form-input cursor-not-allowed opacity-70">
             <option value="">Select an option</option>
             {(field.options ?? []).map((opt) => (
@@ -83,6 +123,7 @@ function PreviewField({ field }: { field: FormFieldDraft }) {
       return (
         <div>
           {labelEl}
+          {help}
           <div className="space-y-2 mt-1">
             {(field.options ?? []).map((opt) => (
               <label key={opt} className="flex items-center gap-2.5 cursor-not-allowed">
@@ -99,6 +140,7 @@ function PreviewField({ field }: { field: FormFieldDraft }) {
       return (
         <div>
           {labelEl}
+          {help}
           <div className="space-y-2 mt-1">
             {(field.options ?? []).map((opt) => (
               <label key={opt} className="flex items-center gap-2.5 cursor-not-allowed">
@@ -115,6 +157,7 @@ function PreviewField({ field }: { field: FormFieldDraft }) {
       return (
         <div>
           {labelEl}
+          {help}
           <input type="date" disabled className="form-input cursor-not-allowed opacity-70" />
         </div>
       );
@@ -129,6 +172,8 @@ function PreviewField({ field }: { field: FormFieldDraft }) {
         return (
           <div>
             {labelEl}
+            {help}
+          {help}
 
             <input
               type="file"
@@ -148,8 +193,9 @@ function PreviewField({ field }: { field: FormFieldDraft }) {
       return (
         <div>
           {labelEl}
+          {help}
           <input
-            type={field.field_type === "email" ? "email" : field.field_type === "phone" ? "tel" : "text"}
+            type={field.field_type === "email" ? "email" : field.field_type === "phone" ? "tel" : field.field_type === "number" ? "number" : field.field_type === "url" ? "url" : "text"}
             disabled
             className="form-input cursor-not-allowed opacity-70"
             placeholder={field.placeholder ?? ""}

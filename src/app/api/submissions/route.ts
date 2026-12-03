@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
 
   const { data: form, error: formErr } = await admin
     .from("forms")
-    .select("id, title, status, deadline, requires_review")
+    .select("id, title, status, deadline, requires_review, opens_at, max_responses")
     .eq("id", form_id)
     .eq("status", "published")
     .single();
@@ -128,15 +128,74 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (form.opens_at && form.opens_at > now) {
+    return NextResponse.json(
+      { message: "This form has not opened yet. Please check back later." },
+      { status: 403 }
+    );
+  }
+
+  if (form.max_responses) {
+    const { count } = await admin
+      .from("form_submissions")
+      .select("id", { count: "exact", head: true })
+      .eq("form_id", form_id);
+
+    if ((count ?? 0) >= form.max_responses) {
+      return NextResponse.json(
+        {
+          message:
+            "This form has reached its response limit and is no longer accepting responses.",
+        },
+        { status: 410 }
+      );
+    }
+  }
+
   const { data: fields, error: fieldsErr } = await admin
     .from("form_fields")
-    .select("id, label, required")
+    .select("id, label, required, field_type, min_length, max_length")
     .eq("form_id", form_id)
     .eq("is_active", true);
 
   if (fieldsErr) return serverError(fieldsErr.message);
 
   for (const field of fields ?? []) {
+    if (field.field_type === "header") continue;
+
+    const raw = values[field.id];
+    const text = typeof raw === "string" ? raw.trim() : "";
+
+    if (text) {
+      if (field.min_length && text.length < field.min_length) {
+        return NextResponse.json(
+          { message: `"${field.label}" must be at least ${field.min_length} characters.` },
+          { status: 422 }
+        );
+      }
+
+      if (field.max_length && text.length > field.max_length) {
+        return NextResponse.json(
+          { message: `"${field.label}" must be at most ${field.max_length} characters.` },
+          { status: 422 }
+        );
+      }
+
+      if (field.field_type === "number" && !Number.isFinite(Number(text))) {
+        return NextResponse.json(
+          { message: `"${field.label}" must be a number.` },
+          { status: 422 }
+        );
+      }
+
+      if (field.field_type === "url" && !/^https?:\/\/\S+\.\S+/i.test(text)) {
+        return NextResponse.json(
+          { message: `"${field.label}" must be a full web link starting with http:// or https://.` },
+          { status: 422 }
+        );
+      }
+    }
+
     if (field.required) {
       const val = values[field.id];
       const isEmpty =
@@ -151,9 +210,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const emailField = fields?.find((f) =>
-    f.label.toLowerCase().includes("email")
-  );
+  // Prefer a real Email field; fall back to a label that mentions email.
+  const emailField =
+    fields?.find((f) => f.field_type === "email") ??
+    fields?.find((f) => f.label.toLowerCase().includes("email"));
 
   const applicantEmail = emailField
     ? String(values[emailField.id] ?? "").trim().toLowerCase()
@@ -214,7 +274,9 @@ export async function POST(req: NextRequest) {
 
   if (subErr) return serverError(subErr.message);
 
-  const knownFieldIds = new Set((fields ?? []).map((f) => f.id));
+  const knownFieldIds = new Set(
+    (fields ?? []).filter((f) => f.field_type !== "header").map((f) => f.id)
+  );
 
   const valueRows = Object.entries(values)
     .filter(([fieldId]) => knownFieldIds.has(fieldId))

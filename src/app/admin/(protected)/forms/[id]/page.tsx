@@ -44,6 +44,9 @@ export default function EditFormPage() {
               step: field.step ?? "General",
               accepted_types: field.accepted_types ?? [],
               max_size_mb: field.max_size_mb ?? 5,
+              help_text: field.help_text ?? null,
+              min_length: field.min_length ?? null,
+              max_length: field.max_length ?? null,
             }))
           : [];
 
@@ -56,7 +59,14 @@ export default function EditFormPage() {
           visibility: form.visibility ?? "public",
           requires_review: form.requires_review ?? false,
           form_mode: form.form_mode ?? "single_page",
+          generate_qr: form.generate_qr ?? false,
           deadline: form.deadline ?? null,
+          steps: form.steps ?? [],
+          opens_at: form.opens_at ?? null,
+          max_responses: form.max_responses ?? null,
+          success_title: form.success_title ?? null,
+          success_message: form.success_message ?? null,
+          redirect_url: form.redirect_url ?? null,
           fields: mappedFields,
 
           // ✅ Email settings

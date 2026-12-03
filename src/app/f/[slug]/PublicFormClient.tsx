@@ -15,6 +15,7 @@ type FormMode = "single_page" | "multi_step";
 
 type StepGroup = {
   title: string;
+  description: string;
   fields: FormField[];
 };
 
@@ -41,15 +42,27 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
       groups[stepName].push(field);
     }
 
-    const result = Object.entries(groups).map(([title, fields]) => ({
+    const configured = Array.isArray(form.steps) ? form.steps : [];
+    const order = configured.map((s) => s.name);
+
+    // Steps follow the order set in the builder; any others follow in field order.
+    const names = [
+      ...order.filter((name) => groups[name]),
+      ...Object.keys(groups).filter((name) => !order.includes(name)),
+    ];
+
+    const result = names.map((title) => ({
       title,
-      fields,
+      description: configured.find((s) => s.name === title)?.description ?? "",
+      fields: groups[title],
     }));
 
-    return result.length ? result : [{ title: "General", fields: [] }];
-  }) as () => StepGroup[], [form.form_fields]);
+    return result.length
+      ? result
+      : [{ title: "General", description: "", fields: [] }];
+  }) as () => StepGroup[], [form.form_fields, form.steps]);
 
-  const currentStep = steps[step] ?? { title: "General", fields: [] };
+  const currentStep = steps[step] ?? { title: "General", description: "", fields: [] };
   const visibleFields = isMultiStep ? currentStep.fields : form.form_fields;
   const isLastStep = step === steps.length - 1;
 
@@ -76,7 +89,8 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
       : Math.round((completedRequired / requiredFields.length) * 100);
 
   function getFieldIndex(fieldId: string) {
-    const index = form.form_fields.findIndex((field) => field.id === fieldId);
+    const questions = form.form_fields.filter((f) => f.field_type !== "header");
+    const index = questions.findIndex((field) => field.id === fieldId);
     return index >= 0 ? index : 0;
   }
 
@@ -99,6 +113,31 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
 
   function validateFields(fieldsToValidate: FormField[]) {
     for (const field of fieldsToValidate) {
+      if (field.field_type === "header") continue;
+
+      const typed = values[field.id];
+
+      if (typeof typed === "string" && typed.trim() !== "") {
+        const text = typed.trim();
+        let problem = "";
+
+        if (field.min_length && text.length < field.min_length) {
+          problem = `"${field.label}" must be at least ${field.min_length} characters.`;
+        } else if (field.max_length && text.length > field.max_length) {
+          problem = `"${field.label}" must be at most ${field.max_length} characters.`;
+        } else if (field.field_type === "number" && !Number.isFinite(Number(text))) {
+          problem = `"${field.label}" must be a number.`;
+        } else if (field.field_type === "url" && !/^https?:\/\/\S+\.\S+/i.test(text)) {
+          problem = `"${field.label}" must be a full link starting with https://`;
+        }
+
+        if (problem) {
+          setErrorMsg(problem);
+          setStatus("error");
+          return false;
+        }
+      }
+
       if (!field.required) continue;
 
       const val = values[field.id];
@@ -177,6 +216,8 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
       const serializedValues: Record<string, string> = {};
 
       for (const field of form.form_fields) {
+        if (field.field_type === "header") continue;
+
         const val = values[field.id];
 
         if (!val) {
@@ -246,6 +287,12 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
       }
 
       setStatus("success");
+
+      if (form.redirect_url) {
+        setTimeout(() => {
+          window.location.href = form.redirect_url as string;
+        }, 2500);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Something went wrong.");
       setStatus("error");
@@ -256,8 +303,11 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
     return (
       <ResultCard
         type="success"
-        title="Application Received"
-        message="Your submission has been received. The OMSP team will review it and contact you with the next steps."
+        title={form.success_title?.trim() || "Application Received"}
+        message={
+          form.success_message?.trim() ||
+          "Your submission has been received. The OMSP team will review it and contact you with the next steps."
+        }
       />
     );
   }
@@ -286,7 +336,7 @@ export default function PublicFormClient({ form }: PublicFormClientProps) {
             </h2>
 
             <p className="mt-1 text-sm text-slate-400">
-              Complete this section to continue.
+              {currentStep.description || "Complete this section to continue."}
             </p>
           </div>
 
@@ -439,6 +489,25 @@ function Field({
   onChange,
   onCheckboxChange,
 }: FieldProps) {
+  if (field.field_type === "header") {
+    return (
+      <div className="border-l-4 border-sand-300 bg-ocean-800/60 px-5 py-4">
+        <h3 className="font-display text-xl text-white">{field.label}</h3>
+        {field.help_text && (
+          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-300">
+            {field.help_text}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const help = field.help_text ? (
+    <p className="-mt-1 mb-3 whitespace-pre-line text-xs leading-relaxed text-slate-400">
+      {field.help_text}
+    </p>
+  ) : null;
+
   const label = (
     <label
       htmlFor={field.id}
@@ -464,10 +533,13 @@ function Field({
         return (
           <div>
             {label}
+            {help}
             <textarea
               id={field.id}
               required={field.required}
               rows={5}
+              minLength={field.min_length ?? undefined}
+              maxLength={field.max_length ?? undefined}
               className="form-input w-full resize-none"
               placeholder={field.placeholder ?? ""}
               value={(value as string) ?? ""}
@@ -480,6 +552,7 @@ function Field({
         return (
           <div>
             {label}
+            {help}
             <select
               id={field.id}
               required={field.required}
@@ -507,6 +580,7 @@ function Field({
               {field.label}
               {field.required && <span className="ml-1 text-red-400">*</span>}
             </legend>
+            {help}
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {(field.options ?? []).map((option) => {
@@ -548,6 +622,7 @@ function Field({
               {field.label}
               {field.required && <span className="ml-1 text-red-400">*</span>}
             </legend>
+            {help}
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {(field.options ?? []).map((option) => {
@@ -583,6 +658,7 @@ function Field({
         return (
           <div>
             {label}
+            {help}
             <input
               id={field.id}
               type="date"
@@ -604,6 +680,7 @@ function Field({
         return (
           <div>
             {label}
+            {help}
 
             <div className="rounded-xl border border-dashed border-white/15 bg-ocean-950/40 p-4">
               <input
@@ -628,6 +705,7 @@ function Field({
         return (
           <div>
             {label}
+            {help}
             <input
               id={field.id}
               type={
@@ -635,8 +713,16 @@ function Field({
                   ? "email"
                   : field.field_type === "phone"
                   ? "tel"
+                  : field.field_type === "number"
+                  ? "number"
+                  : field.field_type === "url"
+                  ? "url"
                   : "text"
               }
+              inputMode={field.field_type === "number" ? "decimal" : undefined}
+              step={field.field_type === "number" ? "any" : undefined}
+              minLength={field.min_length ?? undefined}
+              maxLength={field.max_length ?? undefined}
               required={field.required}
               className="form-input w-full"
               placeholder={field.placeholder ?? ""}

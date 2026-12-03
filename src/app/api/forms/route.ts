@@ -78,6 +78,12 @@ export async function POST(req: NextRequest) {
     .insert({
       ...formData,
       form_mode: formData.form_mode ?? "single_page",
+      opens_at: formData.opens_at || null,
+      deadline: formData.deadline || null,
+      max_responses: formData.max_responses ?? null,
+      success_title: formData.success_title?.trim() || null,
+      success_message: formData.success_message?.trim() || null,
+      redirect_url: formData.redirect_url?.trim() || null,
 
       approval_email_enabled: formData.approval_email_enabled ?? true,
       approval_email_subject: formData.approval_email_subject ?? null,
@@ -114,6 +120,9 @@ export async function POST(req: NextRequest) {
       step: field.step ?? "General",
       accepted_types: field.accepted_types ?? null,
       max_size_mb: field.max_size_mb ?? null,
+      help_text: field.help_text ?? null,
+      min_length: field.min_length ?? null,
+      max_length: field.max_length ?? null,
     }));
 
     const { error: fieldsErr } = await admin

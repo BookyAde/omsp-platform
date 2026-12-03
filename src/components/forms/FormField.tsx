@@ -12,6 +12,14 @@ interface FormFieldProps {
   onUpdate: (updates: Partial<FormFieldDraft>) => void;
   onRemove: () => void;
   onMove: (direction: "up" | "down") => void;
+  onDuplicate?: () => void;
+  stepNames?: string[];
+  showStep?: boolean;
+  dragHandle?: {
+    draggable: boolean;
+    onDragStart: (e: React.DragEvent) => void;
+    onDragEnd: () => void;
+  };
 }
 
 export default function FormField({
@@ -22,6 +30,10 @@ export default function FormField({
   onUpdate,
   onRemove,
   onMove,
+  onDuplicate,
+  stepNames = [],
+  showStep = true,
+  dragHandle,
 }: FormFieldProps) {
   const [expanded, setExpanded] = useState(true);
   const [suggesting, setSuggesting] = useState(false);
@@ -54,6 +66,8 @@ export default function FormField({
     }
   }
   const hasOptions = ["select", "radio", "checkbox"].includes(field.field_type);
+  const isHeader = field.field_type === "header";
+  const hasLength = ["text", "textarea"].includes(field.field_type);
 
   function handleOptionChange(index: number, value: string) {
     const options = [...(field.options ?? [])];
@@ -81,7 +95,12 @@ export default function FormField({
         className="flex items-center gap-3 px-5 py-3.5 cursor-pointer select-none"
         onClick={() => setExpanded((value) => !value)}
       >
-        <span className="text-slate-600 flex-shrink-0 cursor-grab">
+        <span
+          className="text-slate-600 hover:text-slate-300 flex-shrink-0 cursor-grab"
+          title="Drag to reorder"
+          onClick={(e) => e.stopPropagation()}
+          {...(dragHandle ?? {})}
+        >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
           </svg>
@@ -95,11 +114,13 @@ export default function FormField({
           {field.label || "Untitled field"}
         </span>
 
-        <span className="hidden sm:inline-flex text-slate-500 text-xs font-mono flex-shrink-0">
-          {field.step || "General"}
-        </span>
+        {showStep && (
+          <span className="hidden sm:inline-flex text-slate-500 text-xs font-mono flex-shrink-0">
+            {field.step || "General"}
+          </span>
+        )}
 
-        {field.required && (
+        {!isHeader && field.required && (
           <span className="text-red-400 text-xs font-mono flex-shrink-0">
             required
           </span>
@@ -130,6 +151,22 @@ export default function FormField({
             </svg>
           </button>
         </div>
+
+        {onDuplicate && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDuplicate();
+            }}
+            className="p-1 rounded text-slate-600 hover:text-teal-300 transition-colors flex-shrink-0"
+            title="Duplicate"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75m9 10.5h3.375c.621 0 1.125-.504 1.125-1.125V3.375c0-.621-.504-1.125-1.125-1.125h-9.75c-.621 0-1.125.504-1.125 1.125v3.375m9 10.5h-9.75a1.125 1.125 0 0 1-1.125-1.125V6.75" />
+            </svg>
+          </button>
+        )}
 
         <button
           type="button"
@@ -162,7 +199,7 @@ export default function FormField({
         <div className="border-t border-ocean-700/40 px-5 py-5 space-y-4 bg-ocean-900/30">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="form-label text-xs">Field Label *</label>
+              <label className="form-label text-xs">{isHeader ? "Heading *" : "Field Label *"}</label>
               <input
                 type="text"
                 className="form-input text-sm py-2"
@@ -182,6 +219,7 @@ export default function FormField({
 
                   onUpdate({
                     field_type: nextType,
+                    required: nextType === "header" ? false : field.required,
                     options: ["select", "radio", "checkbox"].includes(nextType)
                       ? field.options ?? ["Option 1", "Option 2"]
                       : null,
@@ -199,10 +237,12 @@ export default function FormField({
             </div>
           </div>
 
+          {showStep && (
           <div>
             <label className="form-label text-xs">Step / Section Name</label>
             <input
               type="text"
+              list={`steps-${field.id}`}
               className="form-input text-sm py-2"
               value={field.step ?? "General"}
               onChange={(e) =>
@@ -210,12 +250,66 @@ export default function FormField({
               }
               placeholder="e.g. Personal Information, Education, Documents"
             />
+            <datalist id={`steps-${field.id}`}>
+              {stepNames.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
             <p className="text-slate-600 text-xs mt-1.5">
-              Fields with the same section name appear together when the form is set to Multi Step.
+              Pick an existing step or type a new name.
             </p>
           </div>
+          )}
 
-          {!["select", "radio", "checkbox", "date"].includes(field.field_type) && (
+          <div>
+            <label className="form-label text-xs">
+              {isHeader ? "Text under the heading (optional)" : "Help text (optional)"}
+            </label>
+            <textarea
+              rows={isHeader ? 3 : 2}
+              className="form-input text-sm py-2 resize-none"
+              value={field.help_text ?? ""}
+              onChange={(e) => onUpdate({ help_text: e.target.value || null })}
+              placeholder={
+                isHeader
+                  ? "A short note or instructions for this part of the form"
+                  : "A line of guidance shown under the question"
+              }
+            />
+          </div>
+
+          {hasLength && (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="form-label text-xs">Minimum characters</label>
+                <input
+                  type="number"
+                  min={0}
+                  className="form-input text-sm py-2"
+                  value={field.min_length ?? ""}
+                  onChange={(e) =>
+                    onUpdate({ min_length: e.target.value ? Number(e.target.value) : null })
+                  }
+                  placeholder="No minimum"
+                />
+              </div>
+              <div>
+                <label className="form-label text-xs">Maximum characters</label>
+                <input
+                  type="number"
+                  min={1}
+                  className="form-input text-sm py-2"
+                  value={field.max_length ?? ""}
+                  onChange={(e) =>
+                    onUpdate({ max_length: e.target.value ? Number(e.target.value) : null })
+                  }
+                  placeholder="No maximum"
+                />
+              </div>
+            </div>
+          )}
+
+          {!isHeader && !["select", "radio", "checkbox", "date"].includes(field.field_type) && (
             <div>
               <label className="form-label text-xs">Placeholder Text</label>
               <input
@@ -327,6 +421,7 @@ export default function FormField({
             </div>
           )}
 
+          {!isHeader && (
           <div className="flex items-center gap-2.5">
             <input
               type="checkbox"
@@ -343,6 +438,7 @@ export default function FormField({
               Required field
             </label>
           </div>
+          )}
         </div>
       )}
     </div>

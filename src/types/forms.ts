@@ -9,12 +9,20 @@ export type FieldType =
   | "radio"
   | "checkbox"
   | "date"
-  | "file";
+  | "file"
+  | "number"
+  | "url"
+  | "header";
 
 export type FormStatus = "draft" | "published" | "closed";
 export type FormMode = "single_page" | "multi_step";
 
 // ─── Database Models ───────────────────────────────────────────────────────────
+
+export interface FormStep {
+  name: string;
+  description: string;
+}
 
 export interface Form {
   id: string;
@@ -26,6 +34,12 @@ export interface Form {
   requires_review: boolean;
   form_mode: FormMode;
   deadline: string | null;
+  steps?: FormStep[] | null;
+  opens_at?: string | null;
+  max_responses?: number | null;
+  success_title?: string | null;
+  success_message?: string | null;
+  redirect_url?: string | null;
   created_at: string;
   updated_at: string;
   created_by: string | null;
@@ -43,6 +57,9 @@ export interface FormField {
   step: string | null;
   accepted_types: string[] | null;
   max_size_mb: number | null;
+  help_text?: string | null;
+  min_length?: number | null;
+  max_length?: number | null;
   is_active: boolean;
   archived_at: string | null;
   created_at: string;
